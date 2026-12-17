@@ -1,0 +1,97 @@
+"baseline","source","variant","compliance","recommended","elimination_tier","pr_recommended_optimal"
+"B0: none (R1 analysis)","Convex mixture","conmat settings","Full","P5","P4, P5, P7, P8",0.1502
+"B0: none (R1 analysis)","Convex mixture","conmat settings","Uncertain (50-100%)","P5","P5, P7, P8",0.6505
+"B0: none (R1 analysis)","Convex mixture","conmat split by Prem shares","Full","P5","P4, P5, P7, P8",0.104
+"B0: none (R1 analysis)","Convex mixture","conmat split by Prem shares","Uncertain (50-100%)","P5","P5, P7, P8",0.651
+"B0: none (R1 analysis)","Discrete BMA (Bayes factor)","conmat settings","Full","P5","P4, P5, P7, P8",0.162
+"B0: none (R1 analysis)","Discrete BMA (Bayes factor)","conmat settings","Uncertain (50-100%)","P5","P5, P7, P8",0.6452
+"B0: none (R1 analysis)","Discrete BMA (Bayes factor)","conmat split by Prem shares","Full","P5","P4, P5, P7, P8",0.116
+"B0: none (R1 analysis)","Discrete BMA (Bayes factor)","conmat split by Prem shares","Uncertain (50-100%)","P5","P5, P7, P8",0.634
+"B0: none (R1 analysis)","Discrete BMA (pseudo-BMA+)","conmat settings","Full","P5","P4, P5, P7, P8",0.179
+"B0: none (R1 analysis)","Discrete BMA (pseudo-BMA+)","conmat settings","Uncertain (50-100%)","P5","P5, P7, P8",0.6718
+"B0: none (R1 analysis)","Discrete BMA (pseudo-BMA+)","conmat split by Prem shares","Full","P5","P4, P5, P7, P8",0.1212
+"B0: none (R1 analysis)","Discrete BMA (pseudo-BMA+)","conmat split by Prem shares","Uncertain (50-100%)","P5","P5, P7, P8",0.6577
+"B0: none (R1 analysis)","Mixture, 8-group fit","conmat settings","Full","P5","P4, P5, P7, P8",0.174
+"B0: none (R1 analysis)","Mixture, 8-group fit","conmat settings","Uncertain (50-100%)","P5","P5, P7, P8",0.6832
+"B0: none (R1 analysis)","Mixture, 8-group fit","conmat split by Prem shares","Full","P5","P4, P5, P7, P8",0.127
+"B0: none (R1 analysis)","Mixture, 8-group fit","conmat split by Prem shares","Uncertain (50-100%)","P5","P5, P7, P8",0.6712
+"B0: none (R1 analysis)","Prem only","conmat settings","Full","P6","P4, P5, P6, P7, P8",0.0775
+"B0: none (R1 analysis)","Prem only","conmat settings","Uncertain (50-100%)","P5","P5, P7, P8",0.5408
+"B0: none (R1 analysis)","Prem only","conmat split by Prem shares","Full","P6","P4, P5, P6, P7, P8",0.0775
+"B0: none (R1 analysis)","Prem only","conmat split by Prem shares","Uncertain (50-100%)","P5","P5, P7, P8",0.5408
+"B0: none (R1 analysis)","conmat only","conmat settings","Full","P5","P4, P5, P7, P8",0.2415
+"B0: none (R1 analysis)","conmat only","conmat settings","Uncertain (50-100%)","P5","P5, P7, P8",0.7335
+"B0: none (R1 analysis)","conmat only","conmat split by Prem shares","Full","P5","P4, P5, P7, P8",0.1415
+"B0: none (R1 analysis)","conmat only","conmat split by Prem shares","Uncertain (50-100%)","P5","P5, P7, P8",0.726
+"B1: schools closed","Convex mixture","conmat settings","Full","P7","P7, P8",0.221
+"B1: schools closed","Convex mixture","conmat settings","Uncertain (50-100%)","none","",NA
+"B1: schools closed","Convex mixture","conmat split by Prem shares","Full","P7","P7, P8",0.2118
+"B1: schools closed","Convex mixture","conmat split by Prem shares","Uncertain (50-100%)","none","",NA
+"B1: schools closed","Discrete BMA (Bayes factor)","conmat settings","Full","P7","P7, P8",0.2288
+"B1: schools closed","Discrete BMA (Bayes factor)","conmat settings","Uncertain (50-100%)","none","",NA
+"B1: schools closed","Discrete BMA (Bayes factor)","conmat split by Prem shares","Full","P7","P7, P8",0.2092
+"B1: schools closed","Discrete BMA (Bayes factor)","conmat split by Prem shares","Uncertain (50-100%)","none","",NA
+"B1: schools closed","Discrete BMA (pseudo-BMA+)","conmat settings","Full","P7","P7, P8",0.2367
+"B1: schools closed","Discrete BMA (pseudo-BMA+)","conmat settings","Uncertain (50-100%)","none","",NA
+"B1: schools closed","Discrete BMA (pseudo-BMA+)","conmat split by Prem shares","Full","P7","P7, P8",0.2142
+"B1: schools closed","Discrete BMA (pseudo-BMA+)","conmat split by Prem shares","Uncertain (50-100%)","none","",NA
+"B1: schools closed","Mixture, 8-group fit","conmat settings","Full","P7","P7, P8",0.2468
+"B1: schools closed","Mixture, 8-group fit","conmat settings","Uncertain (50-100%)","none","",NA
+"B1: schools closed","Mixture, 8-group fit","conmat split by Prem shares","Full","P7","P7, P8",0.234
+"B1: schools closed","Mixture, 8-group fit","conmat split by Prem shares","Uncertain (50-100%)","none","",NA
+"B1: schools closed","Prem only","conmat settings","Full","P7","P7, P8",0.1665
+"B1: schools closed","Prem only","conmat settings","Uncertain (50-100%)","none","",NA
+"B1: schools closed","Prem only","conmat split by Prem shares","Full","P7","P7, P8",0.1665
+"B1: schools closed","Prem only","conmat split by Prem shares","Uncertain (50-100%)","none","",NA
+"B1: schools closed","conmat only","conmat settings","Full","P7","P7, P8",0.2695
+"B1: schools closed","conmat only","conmat settings","Uncertain (50-100%)","none","",NA
+"B1: schools closed","conmat only","conmat split by Prem shares","Full","P7","P7, P8",0.2375
+"B1: schools closed","conmat only","conmat split by Prem shares","Uncertain (50-100%)","none","",NA
+"B2: schools closed, work and other 70%","Convex mixture","conmat settings","Full","P8","P8",0.3965
+"B2: schools closed, work and other 70%","Convex mixture","conmat settings","Uncertain (50-100%)","none","",NA
+"B2: schools closed, work and other 70%","Convex mixture","conmat split by Prem shares","Full","P8","P8",0.378
+"B2: schools closed, work and other 70%","Convex mixture","conmat split by Prem shares","Uncertain (50-100%)","none","",NA
+"B2: schools closed, work and other 70%","Discrete BMA (Bayes factor)","conmat settings","Full","none","",NA
+"B2: schools closed, work and other 70%","Discrete BMA (Bayes factor)","conmat settings","Uncertain (50-100%)","none","",NA
+"B2: schools closed, work and other 70%","Discrete BMA (Bayes factor)","conmat split by Prem shares","Full","P8","P8",0.375
+"B2: schools closed, work and other 70%","Discrete BMA (Bayes factor)","conmat split by Prem shares","Uncertain (50-100%)","none","",NA
+"B2: schools closed, work and other 70%","Discrete BMA (pseudo-BMA+)","conmat settings","Full","none","",NA
+"B2: schools closed, work and other 70%","Discrete BMA (pseudo-BMA+)","conmat settings","Uncertain (50-100%)","none","",NA
+"B2: schools closed, work and other 70%","Discrete BMA (pseudo-BMA+)","conmat split by Prem shares","Full","P8","P8",0.3902
+"B2: schools closed, work and other 70%","Discrete BMA (pseudo-BMA+)","conmat split by Prem shares","Uncertain (50-100%)","none","",NA
+"B2: schools closed, work and other 70%","Mixture, 8-group fit","conmat settings","Full","P8","P8",0.4135
+"B2: schools closed, work and other 70%","Mixture, 8-group fit","conmat settings","Uncertain (50-100%)","none","",NA
+"B2: schools closed, work and other 70%","Mixture, 8-group fit","conmat split by Prem shares","Full","P8","P8",0.409
+"B2: schools closed, work and other 70%","Mixture, 8-group fit","conmat split by Prem shares","Uncertain (50-100%)","none","",NA
+"B2: schools closed, work and other 70%","Prem only","conmat settings","Full","P8","P8",0.2808
+"B2: schools closed, work and other 70%","Prem only","conmat settings","Uncertain (50-100%)","none","",NA
+"B2: schools closed, work and other 70%","Prem only","conmat split by Prem shares","Full","P8","P8",0.2808
+"B2: schools closed, work and other 70%","Prem only","conmat split by Prem shares","Uncertain (50-100%)","none","",NA
+"B2: schools closed, work and other 70%","conmat only","conmat settings","Full","none","",NA
+"B2: schools closed, work and other 70%","conmat only","conmat settings","Uncertain (50-100%)","none","",NA
+"B2: schools closed, work and other 70%","conmat only","conmat split by Prem shares","Full","P8","P8",0.4572
+"B2: schools closed, work and other 70%","conmat only","conmat split by Prem shares","Uncertain (50-100%)","none","",NA
+"B3: schools closed, work and other 50%","Convex mixture","conmat settings","Full","none","",NA
+"B3: schools closed, work and other 50%","Convex mixture","conmat settings","Uncertain (50-100%)","none","",NA
+"B3: schools closed, work and other 50%","Convex mixture","conmat split by Prem shares","Full","none","",NA
+"B3: schools closed, work and other 50%","Convex mixture","conmat split by Prem shares","Uncertain (50-100%)","none","",NA
+"B3: schools closed, work and other 50%","Discrete BMA (Bayes factor)","conmat settings","Full","none","",NA
+"B3: schools closed, work and other 50%","Discrete BMA (Bayes factor)","conmat settings","Uncertain (50-100%)","none","",NA
+"B3: schools closed, work and other 50%","Discrete BMA (Bayes factor)","conmat split by Prem shares","Full","none","",NA
+"B3: schools closed, work and other 50%","Discrete BMA (Bayes factor)","conmat split by Prem shares","Uncertain (50-100%)","none","",NA
+"B3: schools closed, work and other 50%","Discrete BMA (pseudo-BMA+)","conmat settings","Full","none","",NA
+"B3: schools closed, work and other 50%","Discrete BMA (pseudo-BMA+)","conmat settings","Uncertain (50-100%)","none","",NA
+"B3: schools closed, work and other 50%","Discrete BMA (pseudo-BMA+)","conmat split by Prem shares","Full","none","",NA
+"B3: schools closed, work and other 50%","Discrete BMA (pseudo-BMA+)","conmat split by Prem shares","Uncertain (50-100%)","none","",NA
+"B3: schools closed, work and other 50%","Mixture, 8-group fit","conmat settings","Full","none","",NA
+"B3: schools closed, work and other 50%","Mixture, 8-group fit","conmat settings","Uncertain (50-100%)","none","",NA
+"B3: schools closed, work and other 50%","Mixture, 8-group fit","conmat split by Prem shares","Full","none","",NA
+"B3: schools closed, work and other 50%","Mixture, 8-group fit","conmat split by Prem shares","Uncertain (50-100%)","none","",NA
+"B3: schools closed, work and other 50%","Prem only","conmat settings","Full","none","",NA
+"B3: schools closed, work and other 50%","Prem only","conmat settings","Uncertain (50-100%)","none","",NA
+"B3: schools closed, work and other 50%","Prem only","conmat split by Prem shares","Full","none","",NA
+"B3: schools closed, work and other 50%","Prem only","conmat split by Prem shares","Uncertain (50-100%)","none","",NA
+"B3: schools closed, work and other 50%","conmat only","conmat settings","Full","none","",NA
+"B3: schools closed, work and other 50%","conmat only","conmat settings","Uncertain (50-100%)","none","",NA
+"B3: schools closed, work and other 50%","conmat only","conmat split by Prem shares","Full","none","",NA
+"B3: schools closed, work and other 50%","conmat only","conmat split by Prem shares","Uncertain (50-100%)","none","",NA

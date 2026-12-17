@@ -1,0 +1,13 @@
+"baseline","compliance","recommended","n","share"
+"B0: none (R1 analysis)","Full","P4",433,0.2165
+"B0: none (R1 analysis)","Full","P5",1525,0.7625
+"B0: none (R1 analysis)","Full","P7",42,0.021
+"B0: none (R1 analysis)","Uncertain (50-100%)","P5",1922,0.961
+"B0: none (R1 analysis)","Uncertain (50-100%)","P7",78,0.039
+"B1: schools closed","Full","P7",1535,0.7675
+"B1: schools closed","Full","P8",465,0.2325
+"B1: schools closed","Uncertain (50-100%)","none",2000,1
+"B2: schools closed, work and other 70%","Full","P8",2000,1
+"B2: schools closed, work and other 70%","Uncertain (50-100%)","none",2000,1
+"B3: schools closed, work and other 50%","Full","none",2000,1
+"B3: schools closed, work and other 50%","Uncertain (50-100%)","none",2000,1

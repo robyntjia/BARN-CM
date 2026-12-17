@@ -1,0 +1,217 @@
+"prior","variant","compliance","ess","R0_mean","portfolio_id","pr_elim"
+"Base priors","conmat settings","Full",4000,1.2714,"P0",0
+"Base priors","conmat settings","Full",4000,1.2714,"P1",0.7185
+"Base priors","conmat settings","Full",4000,1.2714,"P2",0
+"Base priors","conmat settings","Full",4000,1.2714,"P3",0.291
+"Base priors","conmat settings","Full",4000,1.2714,"P4",0.9978
+"Base priors","conmat settings","Full",4000,1.2714,"P5",1
+"Base priors","conmat settings","Full",4000,1.2714,"P6",0.8498
+"Base priors","conmat settings","Full",4000,1.2714,"P7",1
+"Base priors","conmat settings","Full",4000,1.2714,"P8",1
+"pi ~ Beta(2,2)","conmat settings","Full",3368.0506,1.2712,"P0",0
+"pi ~ Beta(2,2)","conmat settings","Full",3368.0506,1.2712,"P1",0.7161
+"pi ~ Beta(2,2)","conmat settings","Full",3368.0506,1.2712,"P2",0
+"pi ~ Beta(2,2)","conmat settings","Full",3368.0506,1.2712,"P3",0.3
+"pi ~ Beta(2,2)","conmat settings","Full",3368.0506,1.2712,"P4",0.9978
+"pi ~ Beta(2,2)","conmat settings","Full",3368.0506,1.2712,"P5",1
+"pi ~ Beta(2,2)","conmat settings","Full",3368.0506,1.2712,"P6",0.8474
+"pi ~ Beta(2,2)","conmat settings","Full",3368.0506,1.2712,"P7",1
+"pi ~ Beta(2,2)","conmat settings","Full",3368.0506,1.2712,"P8",1
+"pi ~ Beta(0.5,0.5)","conmat settings","Full",1541.1053,1.2726,"P0",0
+"pi ~ Beta(0.5,0.5)","conmat settings","Full",1541.1053,1.2726,"P1",0.7283
+"pi ~ Beta(0.5,0.5)","conmat settings","Full",1541.1053,1.2726,"P2",0
+"pi ~ Beta(0.5,0.5)","conmat settings","Full",1541.1053,1.2726,"P3",0.2742
+"pi ~ Beta(0.5,0.5)","conmat settings","Full",1541.1053,1.2726,"P4",0.998
+"pi ~ Beta(0.5,0.5)","conmat settings","Full",1541.1053,1.2726,"P5",1
+"pi ~ Beta(0.5,0.5)","conmat settings","Full",1541.1053,1.2726,"P6",0.8538
+"pi ~ Beta(0.5,0.5)","conmat settings","Full",1541.1053,1.2726,"P7",1
+"pi ~ Beta(0.5,0.5)","conmat settings","Full",1541.1053,1.2726,"P8",1
+"R0 ~ N(3.32, 0.6)","conmat settings","Full",3940.682,1.2778,"P0",0
+"R0 ~ N(3.32, 0.6)","conmat settings","Full",3940.682,1.2778,"P1",0.6765
+"R0 ~ N(3.32, 0.6)","conmat settings","Full",3940.682,1.2778,"P2",0
+"R0 ~ N(3.32, 0.6)","conmat settings","Full",3940.682,1.2778,"P3",0.2532
+"R0 ~ N(3.32, 0.6)","conmat settings","Full",3940.682,1.2778,"P4",0.9965
+"R0 ~ N(3.32, 0.6)","conmat settings","Full",3940.682,1.2778,"P5",1
+"R0 ~ N(3.32, 0.6)","conmat settings","Full",3940.682,1.2778,"P6",0.819
+"R0 ~ N(3.32, 0.6)","conmat settings","Full",3940.682,1.2778,"P7",1
+"R0 ~ N(3.32, 0.6)","conmat settings","Full",3940.682,1.2778,"P8",1
+"R0 ~ N(2.0, 1.0)","conmat settings","Full",3925.6218,1.2643,"P0",0
+"R0 ~ N(2.0, 1.0)","conmat settings","Full",3925.6218,1.2643,"P1",0.7631
+"R0 ~ N(2.0, 1.0)","conmat settings","Full",3925.6218,1.2643,"P2",0
+"R0 ~ N(2.0, 1.0)","conmat settings","Full",3925.6218,1.2643,"P3",0.3383
+"R0 ~ N(2.0, 1.0)","conmat settings","Full",3925.6218,1.2643,"P4",0.9986
+"R0 ~ N(2.0, 1.0)","conmat settings","Full",3925.6218,1.2643,"P5",1
+"R0 ~ N(2.0, 1.0)","conmat settings","Full",3925.6218,1.2643,"P6",0.8802
+"R0 ~ N(2.0, 1.0)","conmat settings","Full",3925.6218,1.2643,"P7",1
+"R0 ~ N(2.0, 1.0)","conmat settings","Full",3925.6218,1.2643,"P8",1
+"d_I ~ N(8, 2)","conmat settings","Full",1202.9857,1.3027,"P0",0
+"d_I ~ N(8, 2)","conmat settings","Full",1202.9857,1.3027,"P1",0.5001
+"d_I ~ N(8, 2)","conmat settings","Full",1202.9857,1.3027,"P2",0
+"d_I ~ N(8, 2)","conmat settings","Full",1202.9857,1.3027,"P3",0.1531
+"d_I ~ N(8, 2)","conmat settings","Full",1202.9857,1.3027,"P4",0.9795
+"d_I ~ N(8, 2)","conmat settings","Full",1202.9857,1.3027,"P5",1
+"d_I ~ N(8, 2)","conmat settings","Full",1202.9857,1.3027,"P6",0.6749
+"d_I ~ N(8, 2)","conmat settings","Full",1202.9857,1.3027,"P7",1
+"d_I ~ N(8, 2)","conmat settings","Full",1202.9857,1.3027,"P8",1
+"Base priors","conmat settings","Uncertain (50-100%)",4000,1.2714,"P0",0
+"Base priors","conmat settings","Uncertain (50-100%)",4000,1.2714,"P1",0.2748
+"Base priors","conmat settings","Uncertain (50-100%)",4000,1.2714,"P2",0
+"Base priors","conmat settings","Uncertain (50-100%)",4000,1.2714,"P3",0.0635
+"Base priors","conmat settings","Uncertain (50-100%)",4000,1.2714,"P4",0.7253
+"Base priors","conmat settings","Uncertain (50-100%)",4000,1.2714,"P5",0.9883
+"Base priors","conmat settings","Uncertain (50-100%)",4000,1.2714,"P6",0.2455
+"Base priors","conmat settings","Uncertain (50-100%)",4000,1.2714,"P7",1
+"Base priors","conmat settings","Uncertain (50-100%)",4000,1.2714,"P8",1
+"pi ~ Beta(2,2)","conmat settings","Uncertain (50-100%)",3368.0506,1.2712,"P0",0
+"pi ~ Beta(2,2)","conmat settings","Uncertain (50-100%)",3368.0506,1.2712,"P1",0.2755
+"pi ~ Beta(2,2)","conmat settings","Uncertain (50-100%)",3368.0506,1.2712,"P2",0
+"pi ~ Beta(2,2)","conmat settings","Uncertain (50-100%)",3368.0506,1.2712,"P3",0.0651
+"pi ~ Beta(2,2)","conmat settings","Uncertain (50-100%)",3368.0506,1.2712,"P4",0.7278
+"pi ~ Beta(2,2)","conmat settings","Uncertain (50-100%)",3368.0506,1.2712,"P5",0.9873
+"pi ~ Beta(2,2)","conmat settings","Uncertain (50-100%)",3368.0506,1.2712,"P6",0.2501
+"pi ~ Beta(2,2)","conmat settings","Uncertain (50-100%)",3368.0506,1.2712,"P7",1
+"pi ~ Beta(2,2)","conmat settings","Uncertain (50-100%)",3368.0506,1.2712,"P8",1
+"pi ~ Beta(0.5,0.5)","conmat settings","Uncertain (50-100%)",1541.1053,1.2726,"P0",0
+"pi ~ Beta(0.5,0.5)","conmat settings","Uncertain (50-100%)",1541.1053,1.2726,"P1",0.2703
+"pi ~ Beta(0.5,0.5)","conmat settings","Uncertain (50-100%)",1541.1053,1.2726,"P2",0
+"pi ~ Beta(0.5,0.5)","conmat settings","Uncertain (50-100%)",1541.1053,1.2726,"P3",0.0586
+"pi ~ Beta(0.5,0.5)","conmat settings","Uncertain (50-100%)",1541.1053,1.2726,"P4",0.7139
+"pi ~ Beta(0.5,0.5)","conmat settings","Uncertain (50-100%)",1541.1053,1.2726,"P5",0.9895
+"pi ~ Beta(0.5,0.5)","conmat settings","Uncertain (50-100%)",1541.1053,1.2726,"P6",0.2394
+"pi ~ Beta(0.5,0.5)","conmat settings","Uncertain (50-100%)",1541.1053,1.2726,"P7",1
+"pi ~ Beta(0.5,0.5)","conmat settings","Uncertain (50-100%)",1541.1053,1.2726,"P8",1
+"R0 ~ N(3.32, 0.6)","conmat settings","Uncertain (50-100%)",3940.682,1.2778,"P0",0
+"R0 ~ N(3.32, 0.6)","conmat settings","Uncertain (50-100%)",3940.682,1.2778,"P1",0.2473
+"R0 ~ N(3.32, 0.6)","conmat settings","Uncertain (50-100%)",3940.682,1.2778,"P2",0
+"R0 ~ N(3.32, 0.6)","conmat settings","Uncertain (50-100%)",3940.682,1.2778,"P3",0.0531
+"R0 ~ N(3.32, 0.6)","conmat settings","Uncertain (50-100%)",3940.682,1.2778,"P4",0.6982
+"R0 ~ N(3.32, 0.6)","conmat settings","Uncertain (50-100%)",3940.682,1.2778,"P5",0.985
+"R0 ~ N(3.32, 0.6)","conmat settings","Uncertain (50-100%)",3940.682,1.2778,"P6",0.217
+"R0 ~ N(3.32, 0.6)","conmat settings","Uncertain (50-100%)",3940.682,1.2778,"P7",1
+"R0 ~ N(3.32, 0.6)","conmat settings","Uncertain (50-100%)",3940.682,1.2778,"P8",1
+"R0 ~ N(2.0, 1.0)","conmat settings","Uncertain (50-100%)",3925.6218,1.2643,"P0",0
+"R0 ~ N(2.0, 1.0)","conmat settings","Uncertain (50-100%)",3925.6218,1.2643,"P1",0.308
+"R0 ~ N(2.0, 1.0)","conmat settings","Uncertain (50-100%)",3925.6218,1.2643,"P2",0
+"R0 ~ N(2.0, 1.0)","conmat settings","Uncertain (50-100%)",3925.6218,1.2643,"P3",0.0775
+"R0 ~ N(2.0, 1.0)","conmat settings","Uncertain (50-100%)",3925.6218,1.2643,"P4",0.7547
+"R0 ~ N(2.0, 1.0)","conmat settings","Uncertain (50-100%)",3925.6218,1.2643,"P5",0.9912
+"R0 ~ N(2.0, 1.0)","conmat settings","Uncertain (50-100%)",3925.6218,1.2643,"P6",0.2811
+"R0 ~ N(2.0, 1.0)","conmat settings","Uncertain (50-100%)",3925.6218,1.2643,"P7",1
+"R0 ~ N(2.0, 1.0)","conmat settings","Uncertain (50-100%)",3925.6218,1.2643,"P8",1
+"d_I ~ N(8, 2)","conmat settings","Uncertain (50-100%)",1202.9857,1.3027,"P0",0
+"d_I ~ N(8, 2)","conmat settings","Uncertain (50-100%)",1202.9857,1.3027,"P1",0.1638
+"d_I ~ N(8, 2)","conmat settings","Uncertain (50-100%)",1202.9857,1.3027,"P2",0
+"d_I ~ N(8, 2)","conmat settings","Uncertain (50-100%)",1202.9857,1.3027,"P3",0.03
+"d_I ~ N(8, 2)","conmat settings","Uncertain (50-100%)",1202.9857,1.3027,"P4",0.5752
+"d_I ~ N(8, 2)","conmat settings","Uncertain (50-100%)",1202.9857,1.3027,"P5",0.9622
+"d_I ~ N(8, 2)","conmat settings","Uncertain (50-100%)",1202.9857,1.3027,"P6",0.1367
+"d_I ~ N(8, 2)","conmat settings","Uncertain (50-100%)",1202.9857,1.3027,"P7",1
+"d_I ~ N(8, 2)","conmat settings","Uncertain (50-100%)",1202.9857,1.3027,"P8",1
+"Base priors","conmat split by Prem shares","Full",4000,1.2714,"P0",0
+"Base priors","conmat split by Prem shares","Full",4000,1.2714,"P1",0.627
+"Base priors","conmat split by Prem shares","Full",4000,1.2714,"P2",0
+"Base priors","conmat split by Prem shares","Full",4000,1.2714,"P3",0.3625
+"Base priors","conmat split by Prem shares","Full",4000,1.2714,"P4",0.9978
+"Base priors","conmat split by Prem shares","Full",4000,1.2714,"P5",1
+"Base priors","conmat split by Prem shares","Full",4000,1.2714,"P6",0.896
+"Base priors","conmat split by Prem shares","Full",4000,1.2714,"P7",1
+"Base priors","conmat split by Prem shares","Full",4000,1.2714,"P8",1
+"pi ~ Beta(2,2)","conmat split by Prem shares","Full",3368.0506,1.2712,"P0",0
+"pi ~ Beta(2,2)","conmat split by Prem shares","Full",3368.0506,1.2712,"P1",0.6306
+"pi ~ Beta(2,2)","conmat split by Prem shares","Full",3368.0506,1.2712,"P2",0
+"pi ~ Beta(2,2)","conmat split by Prem shares","Full",3368.0506,1.2712,"P3",0.3722
+"pi ~ Beta(2,2)","conmat split by Prem shares","Full",3368.0506,1.2712,"P4",0.9978
+"pi ~ Beta(2,2)","conmat split by Prem shares","Full",3368.0506,1.2712,"P5",1
+"pi ~ Beta(2,2)","conmat split by Prem shares","Full",3368.0506,1.2712,"P6",0.8917
+"pi ~ Beta(2,2)","conmat split by Prem shares","Full",3368.0506,1.2712,"P7",1
+"pi ~ Beta(2,2)","conmat split by Prem shares","Full",3368.0506,1.2712,"P8",1
+"pi ~ Beta(0.5,0.5)","conmat split by Prem shares","Full",1541.1053,1.2726,"P0",0
+"pi ~ Beta(0.5,0.5)","conmat split by Prem shares","Full",1541.1053,1.2726,"P1",0.6296
+"pi ~ Beta(0.5,0.5)","conmat split by Prem shares","Full",1541.1053,1.2726,"P2",0
+"pi ~ Beta(0.5,0.5)","conmat split by Prem shares","Full",1541.1053,1.2726,"P3",0.3456
+"pi ~ Beta(0.5,0.5)","conmat split by Prem shares","Full",1541.1053,1.2726,"P4",0.998
+"pi ~ Beta(0.5,0.5)","conmat split by Prem shares","Full",1541.1053,1.2726,"P5",1
+"pi ~ Beta(0.5,0.5)","conmat split by Prem shares","Full",1541.1053,1.2726,"P6",0.9009
+"pi ~ Beta(0.5,0.5)","conmat split by Prem shares","Full",1541.1053,1.2726,"P7",1
+"pi ~ Beta(0.5,0.5)","conmat split by Prem shares","Full",1541.1053,1.2726,"P8",1
+"R0 ~ N(3.32, 0.6)","conmat split by Prem shares","Full",3940.682,1.2778,"P0",0
+"R0 ~ N(3.32, 0.6)","conmat split by Prem shares","Full",3940.682,1.2778,"P1",0.5837
+"R0 ~ N(3.32, 0.6)","conmat split by Prem shares","Full",3940.682,1.2778,"P2",0
+"R0 ~ N(3.32, 0.6)","conmat split by Prem shares","Full",3940.682,1.2778,"P3",0.3199
+"R0 ~ N(3.32, 0.6)","conmat split by Prem shares","Full",3940.682,1.2778,"P4",0.9965
+"R0 ~ N(3.32, 0.6)","conmat split by Prem shares","Full",3940.682,1.2778,"P5",1
+"R0 ~ N(3.32, 0.6)","conmat split by Prem shares","Full",3940.682,1.2778,"P6",0.8709
+"R0 ~ N(3.32, 0.6)","conmat split by Prem shares","Full",3940.682,1.2778,"P7",1
+"R0 ~ N(3.32, 0.6)","conmat split by Prem shares","Full",3940.682,1.2778,"P8",1
+"R0 ~ N(2.0, 1.0)","conmat split by Prem shares","Full",3925.6218,1.2643,"P0",0
+"R0 ~ N(2.0, 1.0)","conmat split by Prem shares","Full",3925.6218,1.2643,"P1",0.6749
+"R0 ~ N(2.0, 1.0)","conmat split by Prem shares","Full",3925.6218,1.2643,"P2",0
+"R0 ~ N(2.0, 1.0)","conmat split by Prem shares","Full",3925.6218,1.2643,"P3",0.4144
+"R0 ~ N(2.0, 1.0)","conmat split by Prem shares","Full",3925.6218,1.2643,"P4",0.9986
+"R0 ~ N(2.0, 1.0)","conmat split by Prem shares","Full",3925.6218,1.2643,"P5",1
+"R0 ~ N(2.0, 1.0)","conmat split by Prem shares","Full",3925.6218,1.2643,"P6",0.9199
+"R0 ~ N(2.0, 1.0)","conmat split by Prem shares","Full",3925.6218,1.2643,"P7",1
+"R0 ~ N(2.0, 1.0)","conmat split by Prem shares","Full",3925.6218,1.2643,"P8",1
+"d_I ~ N(8, 2)","conmat split by Prem shares","Full",1202.9857,1.3027,"P0",0
+"d_I ~ N(8, 2)","conmat split by Prem shares","Full",1202.9857,1.3027,"P1",0.4159
+"d_I ~ N(8, 2)","conmat split by Prem shares","Full",1202.9857,1.3027,"P2",0
+"d_I ~ N(8, 2)","conmat split by Prem shares","Full",1202.9857,1.3027,"P3",0.1976
+"d_I ~ N(8, 2)","conmat split by Prem shares","Full",1202.9857,1.3027,"P4",0.9795
+"d_I ~ N(8, 2)","conmat split by Prem shares","Full",1202.9857,1.3027,"P5",1
+"d_I ~ N(8, 2)","conmat split by Prem shares","Full",1202.9857,1.3027,"P6",0.7379
+"d_I ~ N(8, 2)","conmat split by Prem shares","Full",1202.9857,1.3027,"P7",1
+"d_I ~ N(8, 2)","conmat split by Prem shares","Full",1202.9857,1.3027,"P8",1
+"Base priors","conmat split by Prem shares","Uncertain (50-100%)",4000,1.2714,"P0",0
+"Base priors","conmat split by Prem shares","Uncertain (50-100%)",4000,1.2714,"P1",0.2283
+"Base priors","conmat split by Prem shares","Uncertain (50-100%)",4000,1.2714,"P2",0
+"Base priors","conmat split by Prem shares","Uncertain (50-100%)",4000,1.2714,"P3",0.0757
+"Base priors","conmat split by Prem shares","Uncertain (50-100%)",4000,1.2714,"P4",0.7323
+"Base priors","conmat split by Prem shares","Uncertain (50-100%)",4000,1.2714,"P5",0.9873
+"Base priors","conmat split by Prem shares","Uncertain (50-100%)",4000,1.2714,"P6",0.284
+"Base priors","conmat split by Prem shares","Uncertain (50-100%)",4000,1.2714,"P7",1
+"Base priors","conmat split by Prem shares","Uncertain (50-100%)",4000,1.2714,"P8",1
+"pi ~ Beta(2,2)","conmat split by Prem shares","Uncertain (50-100%)",3368.0506,1.2712,"P0",0
+"pi ~ Beta(2,2)","conmat split by Prem shares","Uncertain (50-100%)",3368.0506,1.2712,"P1",0.2269
+"pi ~ Beta(2,2)","conmat split by Prem shares","Uncertain (50-100%)",3368.0506,1.2712,"P2",0
+"pi ~ Beta(2,2)","conmat split by Prem shares","Uncertain (50-100%)",3368.0506,1.2712,"P3",0.0776
+"pi ~ Beta(2,2)","conmat split by Prem shares","Uncertain (50-100%)",3368.0506,1.2712,"P4",0.7347
+"pi ~ Beta(2,2)","conmat split by Prem shares","Uncertain (50-100%)",3368.0506,1.2712,"P5",0.9864
+"pi ~ Beta(2,2)","conmat split by Prem shares","Uncertain (50-100%)",3368.0506,1.2712,"P6",0.29
+"pi ~ Beta(2,2)","conmat split by Prem shares","Uncertain (50-100%)",3368.0506,1.2712,"P7",1
+"pi ~ Beta(2,2)","conmat split by Prem shares","Uncertain (50-100%)",3368.0506,1.2712,"P8",1
+"pi ~ Beta(0.5,0.5)","conmat split by Prem shares","Uncertain (50-100%)",1541.1053,1.2726,"P0",0
+"pi ~ Beta(0.5,0.5)","conmat split by Prem shares","Uncertain (50-100%)",1541.1053,1.2726,"P1",0.2271
+"pi ~ Beta(0.5,0.5)","conmat split by Prem shares","Uncertain (50-100%)",1541.1053,1.2726,"P2",0
+"pi ~ Beta(0.5,0.5)","conmat split by Prem shares","Uncertain (50-100%)",1541.1053,1.2726,"P3",0.0708
+"pi ~ Beta(0.5,0.5)","conmat split by Prem shares","Uncertain (50-100%)",1541.1053,1.2726,"P4",0.7202
+"pi ~ Beta(0.5,0.5)","conmat split by Prem shares","Uncertain (50-100%)",1541.1053,1.2726,"P5",0.9884
+"pi ~ Beta(0.5,0.5)","conmat split by Prem shares","Uncertain (50-100%)",1541.1053,1.2726,"P6",0.2749
+"pi ~ Beta(0.5,0.5)","conmat split by Prem shares","Uncertain (50-100%)",1541.1053,1.2726,"P7",1
+"pi ~ Beta(0.5,0.5)","conmat split by Prem shares","Uncertain (50-100%)",1541.1053,1.2726,"P8",1
+"R0 ~ N(3.32, 0.6)","conmat split by Prem shares","Uncertain (50-100%)",3940.682,1.2778,"P0",0
+"R0 ~ N(3.32, 0.6)","conmat split by Prem shares","Uncertain (50-100%)",3940.682,1.2778,"P1",0.2032
+"R0 ~ N(3.32, 0.6)","conmat split by Prem shares","Uncertain (50-100%)",3940.682,1.2778,"P2",0
+"R0 ~ N(3.32, 0.6)","conmat split by Prem shares","Uncertain (50-100%)",3940.682,1.2778,"P3",0.0639
+"R0 ~ N(3.32, 0.6)","conmat split by Prem shares","Uncertain (50-100%)",3940.682,1.2778,"P4",0.7048
+"R0 ~ N(3.32, 0.6)","conmat split by Prem shares","Uncertain (50-100%)",3940.682,1.2778,"P5",0.9837
+"R0 ~ N(3.32, 0.6)","conmat split by Prem shares","Uncertain (50-100%)",3940.682,1.2778,"P6",0.2529
+"R0 ~ N(3.32, 0.6)","conmat split by Prem shares","Uncertain (50-100%)",3940.682,1.2778,"P7",1
+"R0 ~ N(3.32, 0.6)","conmat split by Prem shares","Uncertain (50-100%)",3940.682,1.2778,"P8",1
+"R0 ~ N(2.0, 1.0)","conmat split by Prem shares","Uncertain (50-100%)",3925.6218,1.2643,"P0",0
+"R0 ~ N(2.0, 1.0)","conmat split by Prem shares","Uncertain (50-100%)",3925.6218,1.2643,"P1",0.2591
+"R0 ~ N(2.0, 1.0)","conmat split by Prem shares","Uncertain (50-100%)",3925.6218,1.2643,"P2",0
+"R0 ~ N(2.0, 1.0)","conmat split by Prem shares","Uncertain (50-100%)",3925.6218,1.2643,"P3",0.0916
+"R0 ~ N(2.0, 1.0)","conmat split by Prem shares","Uncertain (50-100%)",3925.6218,1.2643,"P4",0.762
+"R0 ~ N(2.0, 1.0)","conmat split by Prem shares","Uncertain (50-100%)",3925.6218,1.2643,"P5",0.9904
+"R0 ~ N(2.0, 1.0)","conmat split by Prem shares","Uncertain (50-100%)",3925.6218,1.2643,"P6",0.3222
+"R0 ~ N(2.0, 1.0)","conmat split by Prem shares","Uncertain (50-100%)",3925.6218,1.2643,"P7",1
+"R0 ~ N(2.0, 1.0)","conmat split by Prem shares","Uncertain (50-100%)",3925.6218,1.2643,"P8",1
+"d_I ~ N(8, 2)","conmat split by Prem shares","Uncertain (50-100%)",1202.9857,1.3027,"P0",0
+"d_I ~ N(8, 2)","conmat split by Prem shares","Uncertain (50-100%)",1202.9857,1.3027,"P1",0.132
+"d_I ~ N(8, 2)","conmat split by Prem shares","Uncertain (50-100%)",1202.9857,1.3027,"P2",0
+"d_I ~ N(8, 2)","conmat split by Prem shares","Uncertain (50-100%)",1202.9857,1.3027,"P3",0.0368
+"d_I ~ N(8, 2)","conmat split by Prem shares","Uncertain (50-100%)",1202.9857,1.3027,"P4",0.5771
+"d_I ~ N(8, 2)","conmat split by Prem shares","Uncertain (50-100%)",1202.9857,1.3027,"P5",0.9573
+"d_I ~ N(8, 2)","conmat split by Prem shares","Uncertain (50-100%)",1202.9857,1.3027,"P6",0.1627
+"d_I ~ N(8, 2)","conmat split by Prem shares","Uncertain (50-100%)",1202.9857,1.3027,"P7",1
+"d_I ~ N(8, 2)","conmat split by Prem shares","Uncertain (50-100%)",1202.9857,1.3027,"P8",1

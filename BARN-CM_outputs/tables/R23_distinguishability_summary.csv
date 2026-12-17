@@ -1,0 +1,3 @@
+"series","median_max_gap","q95_max_gap","max_max_gap","share_draws_gap_above_1sd","median_sum_sq"
+"National weekly cases",0.0392,0.0481,0.0596,0,0.0441
+"Weekly cases by age group (4 groups)",0.2102,0.2497,0.2885,0,1.5261

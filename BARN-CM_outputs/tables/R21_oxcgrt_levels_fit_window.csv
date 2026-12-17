@@ -1,0 +1,15 @@
+"indicator","level","days","days_targeted"
+"school_closing",2,85,85
+"school_closing",3,125,19
+"workplace_closing",0,12,0
+"workplace_closing",1,26,0
+"workplace_closing",2,98,98
+"workplace_closing",3,74,74
+"cancel_events",2,210,210
+"gatherings_restrictions",0,35,0
+"gatherings_restrictions",4,175,175
+"stay_home_restrictions",0,38,0
+"stay_home_restrictions",2,172,172
+"internal_movement_restrictions",0,26,0
+"internal_movement_restrictions",1,160,26
+"internal_movement_restrictions",2,24,15

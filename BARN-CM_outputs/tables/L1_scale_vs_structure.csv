@@ -1,0 +1,7 @@
+"quantity","value"
+"rho conmat / rho Prem",0.946
+"relative Frobenius difference (raw)",0.2372
+"relative Frobenius difference (each scaled by its rho)",0.2387
+"cell correlation",0.9619
+"dominant eigenvector cosine similarity",0.9266
+"contacts per person, conmat / Prem",1.0344

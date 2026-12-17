@@ -1,0 +1,21 @@
+"id","check","value","criterion","result","hard"
+"V01","MD5 of the Prem et al. (2017) S1 Dataset archive (PLOS file pcbi.1005697.s002.zip)","f5fbd72327806a88943f7a1f39680c11","equals f5fbd72327806a88943f7a1f39680c11","PASS",TRUE
+"V02","MD5 of the Prem Indonesia file read by the pipeline, MUestimates_Indonesia_clean.xlsx","cc18e268f32341d880fdbf9c682d0541","equals cc18e268f32341d880fdbf9c682d0541","PASS",TRUE
+"V03","MD5 of the cached COVID-19 Data Hub download","afc7b40766b3a658066b01b34f9de461","equals the file used for the paper, afc7b40766b3a658066b01b34f9de461 (a new download may differ; V12 checks the series itself)","PASS",FALSE
+"V04","Prem Indonesia matrices used = sheet 'Indonesia' of the original archive files (all locations and 4 settings), no transposition","all_locations 1.8e-15; home 5.6e-17; work 4.4e-16; school 5.6e-17; other_locations 4.4e-16","max |difference| < 1e-10 in every matrix","PASS",TRUE
+"V05","Prem: home + work + school + other = all locations","1.78e-15","max |difference| < 1e-8","PASS",TRUE
+"V06","Prem 2017: reciprocity error lower in the orientation used than transposed (all locations and each setting)","all 0.209 vs 0.408; home 0.284 vs 0.713; work 0.173 vs 0.329; school 0.455 vs 0.558; other 0.299 vs 0.351","as used < transposed for all 5 matrices","PASS",TRUE
+"V07","conmat: reciprocity error lower in the orientation used than transposed (all locations and each setting)","all 0.013 vs 0.311; home 0.016 vs 0.394; work 0.013 vs 0.322; school 0.008 vs 0.129; other 0.014 vs 0.334","as used < transposed for all 5 matrices","PASS",TRUE
+"V08","conmat all-locations matrix is close to reciprocal","0.0134","< 0.05","PASS",TRUE
+"V09","conmat 0.1.0: matrices regenerated now with extrapolate_polymod() equal the matrices used; settings sum to conmat's all-locations output","home 0; work 0; school 0; other 0; sum vs all 0","max |difference| < 1e-8","PASS",TRUE
+"V10","School contacts per person, ages 5-19 relative to ages 25-59","Prem 2017 6.9; conmat 7.4","> 3 for both sources","PASS",TRUE
+"V11","Indonesia 2020 population (wpp2022), 16 groups","272,890,093","equals 272,890,093 and 16 positive groups","PASS",TRUE
+"V12","Weekly fitting series: weeks, total cases, first day, consecutive weeks","30 weeks, 278,720 cases, from 2020-03-03, gaps 0","30 weeks, 278,720 cases, from 2020-03-03, no gaps","PASS",TRUE
+"V13","Cumulative confirmed cases: June 2026 download = download used, every day of the fitting window","210 days compared, 0 differ","no day differs","PASS",FALSE
+"V14","Age aggregation keeps the total number of daily contacts (both matrices, 4 and 8 groups)","4 groups: 0.0e+00, 2.2e-16; 8 groups: 0.0e+00, 2.2e-16","relative error < 1e-10","PASS",TRUE
+"V15","Spectral-radius grid passed to Stan: end points exact, linear interpolation error at mid-points","4 groups: ends 0.0e+00, interpolation 3.5e-07; 8 groups: ends 0.0e+00, interpolation 6.2e-06","end points < 1e-10, interpolation < 1e-4","PASS",TRUE
+"V20","Baseline B0 reproduces every Layer 4 robustness scenario (Re for all draws and portfolios)","24 scenarios, max |difference| 0.0e+00","max |difference| < 1e-10","PASS",TRUE
+"V21","Baseline B0 reproduces the Layer 4 base-case Re and final sizes","max |difference| 0.0e+00","< 1e-10","PASS",TRUE
+"V22","Baseline B0 reproduces the Layer 4 compliance grid","max |difference| 0.0e+00","< 1e-10","PASS",TRUE
+"V23","Final size on the joint draws equals the Layer 4 no-intervention final size (same draws)","max |difference| 0.0e+00","< 1e-10","PASS",TRUE
+"V30","Every key number of the first revision (KEY_NUMBERS_R1.csv) is reproduced","82 of 82 identical","all identical (pseudo-BMA+ weight: within 4 Monte Carlo SDs)","PASS",TRUE

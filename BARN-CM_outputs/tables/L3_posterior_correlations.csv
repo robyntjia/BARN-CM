@@ -1,0 +1,16 @@
+"par1","par2","pearson","spearman"
+"infectious_period","pi",-0.0107,-0.017
+"latent_period","pi",-0.0253,-0.0268
+"log_I0_frac","pi",-0.0329,-0.0331
+"pi","R0",-0.009,-0.0136
+"infectious_period","R0",0.6672,0.6537
+"latent_period","R0",0.4728,0.4593
+"log_I0_frac","R0",0.0346,-5e-04
+"pi","rho",0.0126,0.0112
+"R0","rho",-0.0323,-0.0333
+"infectious_period","rho",0.0523,0.0466
+"latent_period","rho",0.0247,0.0176
+"log_I0_frac","rho",-0.8312,-0.89
+"infectious_period","latent_period",0.0213,0.0143
+"infectious_period","log_I0_frac",0.1218,0.1168
+"latent_period","log_I0_frac",0.1104,0.1028

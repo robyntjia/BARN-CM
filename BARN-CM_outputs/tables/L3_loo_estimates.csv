@@ -1,0 +1,4 @@
+"model","elpd_loo","se","p_loo","n_pareto_k_above_0.7"
+"mixture",-284.6768,7.6059,6.3378,1
+"prem_only",-284.5845,7.5861,6.2936,1
+"conmat_only",-283.984,7.1931,5.6142,1

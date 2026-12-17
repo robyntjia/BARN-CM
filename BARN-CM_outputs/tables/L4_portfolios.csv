@@ -1,0 +1,10 @@
+"portfolio_id","portfolio_name","home","school","work","other","cost_index"
+"P0","No intervention",1,1,1,1,0
+"P1","School closure",1,0.1,1,1,0.3
+"P2","Workplace distancing (50%)",1,1,0.5,1,0.35
+"P3","Mass gathering restriction",1,1,1,0.5,0.2
+"P4","School and workplace",1,0.1,0.5,1,0.55
+"P5","School and other",1,0.1,1,0.5,0.45
+"P6","Comprehensive mild (all 70%)",1,0.7,0.7,0.7,0.4
+"P7","Comprehensive strict",1,0,0.5,0.5,0.7
+"P8","Lockdown-lite (all 30%)",1.05,0.3,0.3,0.3,0.85

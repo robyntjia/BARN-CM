@@ -1,0 +1,217 @@
+"baseline","source","portfolio_id","min_compliance_for_elimination","pr_elim_full"
+"B0: none (R1 analysis)","Convex mixture","P0",NA,0
+"B0: none (R1 analysis)","Convex mixture","P1",NA,0.7185
+"B0: none (R1 analysis)","Convex mixture","P2",NA,0
+"B0: none (R1 analysis)","Convex mixture","P3",NA,0.291
+"B0: none (R1 analysis)","Convex mixture","P4",0.79,0.9978
+"B0: none (R1 analysis)","Convex mixture","P5",0.57,1
+"B0: none (R1 analysis)","Convex mixture","P6",NA,0.8498
+"B0: none (R1 analysis)","Convex mixture","P7",0.46,1
+"B0: none (R1 analysis)","Convex mixture","P8",0.47,1
+"B0: none (R1 analysis)","Discrete BMA (Bayes factor)","P0",NA,0
+"B0: none (R1 analysis)","Discrete BMA (Bayes factor)","P1",NA,0.7255
+"B0: none (R1 analysis)","Discrete BMA (Bayes factor)","P2",NA,0
+"B0: none (R1 analysis)","Discrete BMA (Bayes factor)","P3",NA,0.2785
+"B0: none (R1 analysis)","Discrete BMA (Bayes factor)","P4",0.8,0.9972
+"B0: none (R1 analysis)","Discrete BMA (Bayes factor)","P5",0.58,1
+"B0: none (R1 analysis)","Discrete BMA (Bayes factor)","P6",NA,0.838
+"B0: none (R1 analysis)","Discrete BMA (Bayes factor)","P7",0.47,1
+"B0: none (R1 analysis)","Discrete BMA (Bayes factor)","P8",0.47,1
+"B0: none (R1 analysis)","Discrete BMA (pseudo-BMA+)","P0",NA,0
+"B0: none (R1 analysis)","Discrete BMA (pseudo-BMA+)","P1",NA,0.7028
+"B0: none (R1 analysis)","Discrete BMA (pseudo-BMA+)","P2",NA,0
+"B0: none (R1 analysis)","Discrete BMA (pseudo-BMA+)","P3",NA,0.2592
+"B0: none (R1 analysis)","Discrete BMA (pseudo-BMA+)","P4",0.81,0.9968
+"B0: none (R1 analysis)","Discrete BMA (pseudo-BMA+)","P5",0.58,1
+"B0: none (R1 analysis)","Discrete BMA (pseudo-BMA+)","P6",NA,0.821
+"B0: none (R1 analysis)","Discrete BMA (pseudo-BMA+)","P7",0.47,1
+"B0: none (R1 analysis)","Discrete BMA (pseudo-BMA+)","P8",0.48,1
+"B0: none (R1 analysis)","Mixture, 8-group fit","P0",NA,0
+"B0: none (R1 analysis)","Mixture, 8-group fit","P1",NA,0.6842
+"B0: none (R1 analysis)","Mixture, 8-group fit","P2",NA,0
+"B0: none (R1 analysis)","Mixture, 8-group fit","P3",NA,0.265
+"B0: none (R1 analysis)","Mixture, 8-group fit","P4",0.8,0.9995
+"B0: none (R1 analysis)","Mixture, 8-group fit","P5",0.58,1
+"B0: none (R1 analysis)","Mixture, 8-group fit","P6",NA,0.826
+"B0: none (R1 analysis)","Mixture, 8-group fit","P7",0.47,1
+"B0: none (R1 analysis)","Mixture, 8-group fit","P8",0.47,1
+"B0: none (R1 analysis)","Prem only","P0",NA,0
+"B0: none (R1 analysis)","Prem only","P1",NA,0.8558
+"B0: none (R1 analysis)","Prem only","P2",NA,0
+"B0: none (R1 analysis)","Prem only","P3",NA,0.3755
+"B0: none (R1 analysis)","Prem only","P4",0.73,1
+"B0: none (R1 analysis)","Prem only","P5",0.53,1
+"B0: none (R1 analysis)","Prem only","P6",0.98,0.9332
+"B0: none (R1 analysis)","Prem only","P7",0.43,1
+"B0: none (R1 analysis)","Prem only","P8",0.44,1
+"B0: none (R1 analysis)","conmat only","P0",NA,0
+"B0: none (R1 analysis)","conmat only","P1",NA,0.6168
+"B0: none (R1 analysis)","conmat only","P2",NA,0
+"B0: none (R1 analysis)","conmat only","P3",NA,0.2042
+"B0: none (R1 analysis)","conmat only","P4",0.83,0.9952
+"B0: none (R1 analysis)","conmat only","P5",0.6,1
+"B0: none (R1 analysis)","conmat only","P6",NA,0.7585
+"B0: none (R1 analysis)","conmat only","P7",0.48,1
+"B0: none (R1 analysis)","conmat only","P8",0.49,1
+"B1: schools closed","Convex mixture","P0",NA,0
+"B1: schools closed","Convex mixture","P1",NA,0
+"B1: schools closed","Convex mixture","P2",NA,0
+"B1: schools closed","Convex mixture","P3",NA,0
+"B1: schools closed","Convex mixture","P4",NA,3e-04
+"B1: schools closed","Convex mixture","P5",NA,0.779
+"B1: schools closed","Convex mixture","P6",NA,0
+"B1: schools closed","Convex mixture","P7",0.79,1
+"B1: schools closed","Convex mixture","P8",0.77,1
+"B1: schools closed","Discrete BMA (Bayes factor)","P0",NA,0
+"B1: schools closed","Discrete BMA (Bayes factor)","P1",NA,0
+"B1: schools closed","Discrete BMA (Bayes factor)","P2",NA,0
+"B1: schools closed","Discrete BMA (Bayes factor)","P3",NA,0
+"B1: schools closed","Discrete BMA (Bayes factor)","P4",NA,5e-04
+"B1: schools closed","Discrete BMA (Bayes factor)","P5",NA,0.7712
+"B1: schools closed","Discrete BMA (Bayes factor)","P6",NA,0
+"B1: schools closed","Discrete BMA (Bayes factor)","P7",0.8,1
+"B1: schools closed","Discrete BMA (Bayes factor)","P8",0.78,1
+"B1: schools closed","Discrete BMA (pseudo-BMA+)","P0",NA,0
+"B1: schools closed","Discrete BMA (pseudo-BMA+)","P1",NA,0
+"B1: schools closed","Discrete BMA (pseudo-BMA+)","P2",NA,0
+"B1: schools closed","Discrete BMA (pseudo-BMA+)","P3",NA,0
+"B1: schools closed","Discrete BMA (pseudo-BMA+)","P4",NA,5e-04
+"B1: schools closed","Discrete BMA (pseudo-BMA+)","P5",NA,0.7632
+"B1: schools closed","Discrete BMA (pseudo-BMA+)","P6",NA,0
+"B1: schools closed","Discrete BMA (pseudo-BMA+)","P7",0.81,1
+"B1: schools closed","Discrete BMA (pseudo-BMA+)","P8",0.78,1
+"B1: schools closed","Mixture, 8-group fit","P0",NA,0
+"B1: schools closed","Mixture, 8-group fit","P1",NA,0
+"B1: schools closed","Mixture, 8-group fit","P2",NA,0
+"B1: schools closed","Mixture, 8-group fit","P3",NA,0
+"B1: schools closed","Mixture, 8-group fit","P4",NA,0
+"B1: schools closed","Mixture, 8-group fit","P5",NA,0.7532
+"B1: schools closed","Mixture, 8-group fit","P6",NA,0
+"B1: schools closed","Mixture, 8-group fit","P7",0.8,1
+"B1: schools closed","Mixture, 8-group fit","P8",0.78,1
+"B1: schools closed","Prem only","P0",NA,0
+"B1: schools closed","Prem only","P1",NA,0
+"B1: schools closed","Prem only","P2",NA,0
+"B1: schools closed","Prem only","P3",NA,0
+"B1: schools closed","Prem only","P4",NA,0.0013
+"B1: schools closed","Prem only","P5",NA,0.8335
+"B1: schools closed","Prem only","P6",NA,0
+"B1: schools closed","Prem only","P7",0.77,1
+"B1: schools closed","Prem only","P8",0.74,1
+"B1: schools closed","conmat only","P0",NA,0
+"B1: schools closed","conmat only","P1",NA,0
+"B1: schools closed","conmat only","P2",NA,0
+"B1: schools closed","conmat only","P3",NA,0
+"B1: schools closed","conmat only","P4",NA,0
+"B1: schools closed","conmat only","P5",NA,0.7305
+"B1: schools closed","conmat only","P6",NA,0
+"B1: schools closed","conmat only","P7",0.82,1
+"B1: schools closed","conmat only","P8",0.8,1
+"B2: schools closed, work and other 70%","Convex mixture","P0",NA,0
+"B2: schools closed, work and other 70%","Convex mixture","P1",NA,0
+"B2: schools closed, work and other 70%","Convex mixture","P2",NA,0
+"B2: schools closed, work and other 70%","Convex mixture","P3",NA,0
+"B2: schools closed, work and other 70%","Convex mixture","P4",NA,0
+"B2: schools closed, work and other 70%","Convex mixture","P5",NA,0
+"B2: schools closed, work and other 70%","Convex mixture","P6",NA,0
+"B2: schools closed, work and other 70%","Convex mixture","P7",NA,0.5382
+"B2: schools closed, work and other 70%","Convex mixture","P8",1,0.9348
+"B2: schools closed, work and other 70%","Discrete BMA (Bayes factor)","P0",NA,0
+"B2: schools closed, work and other 70%","Discrete BMA (Bayes factor)","P1",NA,0
+"B2: schools closed, work and other 70%","Discrete BMA (Bayes factor)","P2",NA,0
+"B2: schools closed, work and other 70%","Discrete BMA (Bayes factor)","P3",NA,0
+"B2: schools closed, work and other 70%","Discrete BMA (Bayes factor)","P4",NA,0
+"B2: schools closed, work and other 70%","Discrete BMA (Bayes factor)","P5",NA,0
+"B2: schools closed, work and other 70%","Discrete BMA (Bayes factor)","P6",NA,0
+"B2: schools closed, work and other 70%","Discrete BMA (Bayes factor)","P7",NA,0.5352
+"B2: schools closed, work and other 70%","Discrete BMA (Bayes factor)","P8",NA,0.8945
+"B2: schools closed, work and other 70%","Discrete BMA (pseudo-BMA+)","P0",NA,0
+"B2: schools closed, work and other 70%","Discrete BMA (pseudo-BMA+)","P1",NA,0
+"B2: schools closed, work and other 70%","Discrete BMA (pseudo-BMA+)","P2",NA,0
+"B2: schools closed, work and other 70%","Discrete BMA (pseudo-BMA+)","P3",NA,0
+"B2: schools closed, work and other 70%","Discrete BMA (pseudo-BMA+)","P4",NA,0
+"B2: schools closed, work and other 70%","Discrete BMA (pseudo-BMA+)","P5",NA,0
+"B2: schools closed, work and other 70%","Discrete BMA (pseudo-BMA+)","P6",NA,0
+"B2: schools closed, work and other 70%","Discrete BMA (pseudo-BMA+)","P7",NA,0.501
+"B2: schools closed, work and other 70%","Discrete BMA (pseudo-BMA+)","P8",NA,0.8758
+"B2: schools closed, work and other 70%","Mixture, 8-group fit","P0",NA,0
+"B2: schools closed, work and other 70%","Mixture, 8-group fit","P1",NA,0
+"B2: schools closed, work and other 70%","Mixture, 8-group fit","P2",NA,0
+"B2: schools closed, work and other 70%","Mixture, 8-group fit","P3",NA,0
+"B2: schools closed, work and other 70%","Mixture, 8-group fit","P4",NA,0
+"B2: schools closed, work and other 70%","Mixture, 8-group fit","P5",NA,0
+"B2: schools closed, work and other 70%","Mixture, 8-group fit","P6",NA,0
+"B2: schools closed, work and other 70%","Mixture, 8-group fit","P7",NA,0.5045
+"B2: schools closed, work and other 70%","Mixture, 8-group fit","P8",1,0.918
+"B2: schools closed, work and other 70%","Prem only","P0",NA,0
+"B2: schools closed, work and other 70%","Prem only","P1",NA,0
+"B2: schools closed, work and other 70%","Prem only","P2",NA,0
+"B2: schools closed, work and other 70%","Prem only","P3",NA,0
+"B2: schools closed, work and other 70%","Prem only","P4",NA,0
+"B2: schools closed, work and other 70%","Prem only","P5",NA,0
+"B2: schools closed, work and other 70%","Prem only","P6",NA,0
+"B2: schools closed, work and other 70%","Prem only","P7",NA,0.7118
+"B2: schools closed, work and other 70%","Prem only","P8",0.97,0.9925
+"B2: schools closed, work and other 70%","conmat only","P0",NA,0
+"B2: schools closed, work and other 70%","conmat only","P1",NA,0
+"B2: schools closed, work and other 70%","conmat only","P2",NA,0
+"B2: schools closed, work and other 70%","conmat only","P3",NA,0
+"B2: schools closed, work and other 70%","conmat only","P4",NA,0
+"B2: schools closed, work and other 70%","conmat only","P5",NA,0
+"B2: schools closed, work and other 70%","conmat only","P6",NA,0
+"B2: schools closed, work and other 70%","conmat only","P7",NA,0.3743
+"B2: schools closed, work and other 70%","conmat only","P8",NA,0.8098
+"B3: schools closed, work and other 50%","Convex mixture","P0",NA,0
+"B3: schools closed, work and other 50%","Convex mixture","P1",NA,0
+"B3: schools closed, work and other 50%","Convex mixture","P2",NA,0
+"B3: schools closed, work and other 50%","Convex mixture","P3",NA,0
+"B3: schools closed, work and other 50%","Convex mixture","P4",NA,0
+"B3: schools closed, work and other 50%","Convex mixture","P5",NA,0
+"B3: schools closed, work and other 50%","Convex mixture","P6",NA,0
+"B3: schools closed, work and other 50%","Convex mixture","P7",NA,0
+"B3: schools closed, work and other 50%","Convex mixture","P8",NA,0
+"B3: schools closed, work and other 50%","Discrete BMA (Bayes factor)","P0",NA,0
+"B3: schools closed, work and other 50%","Discrete BMA (Bayes factor)","P1",NA,0
+"B3: schools closed, work and other 50%","Discrete BMA (Bayes factor)","P2",NA,0
+"B3: schools closed, work and other 50%","Discrete BMA (Bayes factor)","P3",NA,0
+"B3: schools closed, work and other 50%","Discrete BMA (Bayes factor)","P4",NA,0
+"B3: schools closed, work and other 50%","Discrete BMA (Bayes factor)","P5",NA,0
+"B3: schools closed, work and other 50%","Discrete BMA (Bayes factor)","P6",NA,0
+"B3: schools closed, work and other 50%","Discrete BMA (Bayes factor)","P7",NA,0
+"B3: schools closed, work and other 50%","Discrete BMA (Bayes factor)","P8",NA,5e-04
+"B3: schools closed, work and other 50%","Discrete BMA (pseudo-BMA+)","P0",NA,0
+"B3: schools closed, work and other 50%","Discrete BMA (pseudo-BMA+)","P1",NA,0
+"B3: schools closed, work and other 50%","Discrete BMA (pseudo-BMA+)","P2",NA,0
+"B3: schools closed, work and other 50%","Discrete BMA (pseudo-BMA+)","P3",NA,0
+"B3: schools closed, work and other 50%","Discrete BMA (pseudo-BMA+)","P4",NA,0
+"B3: schools closed, work and other 50%","Discrete BMA (pseudo-BMA+)","P5",NA,0
+"B3: schools closed, work and other 50%","Discrete BMA (pseudo-BMA+)","P6",NA,0
+"B3: schools closed, work and other 50%","Discrete BMA (pseudo-BMA+)","P7",NA,0
+"B3: schools closed, work and other 50%","Discrete BMA (pseudo-BMA+)","P8",NA,5e-04
+"B3: schools closed, work and other 50%","Mixture, 8-group fit","P0",NA,0
+"B3: schools closed, work and other 50%","Mixture, 8-group fit","P1",NA,0
+"B3: schools closed, work and other 50%","Mixture, 8-group fit","P2",NA,0
+"B3: schools closed, work and other 50%","Mixture, 8-group fit","P3",NA,0
+"B3: schools closed, work and other 50%","Mixture, 8-group fit","P4",NA,0
+"B3: schools closed, work and other 50%","Mixture, 8-group fit","P5",NA,0
+"B3: schools closed, work and other 50%","Mixture, 8-group fit","P6",NA,0
+"B3: schools closed, work and other 50%","Mixture, 8-group fit","P7",NA,0
+"B3: schools closed, work and other 50%","Mixture, 8-group fit","P8",NA,0
+"B3: schools closed, work and other 50%","Prem only","P0",NA,0
+"B3: schools closed, work and other 50%","Prem only","P1",NA,0
+"B3: schools closed, work and other 50%","Prem only","P2",NA,0
+"B3: schools closed, work and other 50%","Prem only","P3",NA,0
+"B3: schools closed, work and other 50%","Prem only","P4",NA,0
+"B3: schools closed, work and other 50%","Prem only","P5",NA,0
+"B3: schools closed, work and other 50%","Prem only","P6",NA,0
+"B3: schools closed, work and other 50%","Prem only","P7",NA,0
+"B3: schools closed, work and other 50%","Prem only","P8",NA,0.001
+"B3: schools closed, work and other 50%","conmat only","P0",NA,0
+"B3: schools closed, work and other 50%","conmat only","P1",NA,0
+"B3: schools closed, work and other 50%","conmat only","P2",NA,0
+"B3: schools closed, work and other 50%","conmat only","P3",NA,0
+"B3: schools closed, work and other 50%","conmat only","P4",NA,0
+"B3: schools closed, work and other 50%","conmat only","P5",NA,0
+"B3: schools closed, work and other 50%","conmat only","P6",NA,0
+"B3: schools closed, work and other 50%","conmat only","P7",NA,0
+"B3: schools closed, work and other 50%","conmat only","P8",NA,0

@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this package, please cite the paper and this replication package."
+title: "BARN-CM: replication package for 'A Bayesian Decision Analytics Framework for Age-Targeted Intervention Portfolio Selection under Contact Matrix Uncertainty'"
+type: software
+authors:
+  - family-names: Irawan
+    given-names: Robyn
+    affiliation: "Center for Mathematics and Society, Faculty of Science, Parahyangan Catholic University (UNPAR), Bandung, Indonesia"
+  - family-names: Yong
+    given-names: Benny
+    affiliation: "Center for Mathematics and Society, Faculty of Science, Parahyangan Catholic University (UNPAR), Bandung, Indonesia"
+  - family-names: Kristiani
+    given-names: Farah
+    affiliation: "Center for Mathematics and Society, Faculty of Science, Parahyangan Catholic University (UNPAR), Bandung, Indonesia"
+version: "1.0.0"
+license: MIT
+repository-code: "https://github.com/robyntjia/BARN-CM"
+keywords:
+  - contact matrix
+  - Bayesian decision analytics
+  - non-pharmaceutical interventions
+  - SEIR model
+  - Stan
+  - Indonesia

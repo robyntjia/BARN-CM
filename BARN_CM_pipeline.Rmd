@@ -1,0 +1,2576 @@
+---
+title: "BARN-CM: analysis pipeline"
+author: "Robyn Irawan, Benny Yong, Farah Kristiani"
+date: "`r format(Sys.Date(), '%d %B %Y')`"
+output:
+  html_document:
+    toc: true
+    toc_depth: 3
+    toc_float: true
+    number_sections: true
+    code_folding: show
+    theme: cosmo
+---
+
+```{r setup-knitr, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = TRUE,
+                      fig.align = "center", cache = FALSE)
+```
+
+# Settings: working folder, seed and run flags
+
+```{r set-wd-seed}
+# Knit from the repository folder (knitr uses the folder of this Rmd as working directory)
+SEED <- 888
+set.seed(SEED)
+```
+
+```{r run-flags}
+# Stan fits (each cached; delete its RDS in intermediate/ to force a refit)
+RUN_FIXED_PI_FITS <- TRUE    # pi = 0 and pi = 1 fits
+RUN_IDENT_SIM     <- TRUE    # identifiability refits
+RUN_AGG8_FIT      <- TRUE    # 8-group fit
+RUN_BRIDGE        <- TRUE    # bridge-sampling Bayes factors
+STAN_ITER   <- 2000
+STAN_WARMUP <- 1000
+K_RHO_GRID  <- 101           # grid for the exact spectral radius of C(pi)
+
+# Sobol (Layer 2)
+RUN_SOBOL <- TRUE
+N_SOBOL   <- 1000            # 5000 model runs per sweep, 3 sweeps
+
+# Outcome definitions
+T_HORIZON <- 365             # "attack rate by day 365"
+T_END_ODE <- 1095            # long run so the epidemic finishes
+
+# Decision layer (Layer 4)
+N_DRAWS        <- 4000       # posterior draws used in the decision layer
+N_ODE_SUB      <- 300        # draws for the ODE-based horizon outcomes
+N_COST_SIMS    <- 2000       # cost perturbation replicates
+ELIM_THRESHOLD <- 0.90       # Pr(Re < 1) required for the elimination tier
+COMP_GRID      <- seq(0.30, 1.00, by = 0.01)   # uniform compliance levels
+N_PI_GRID      <- 201        # pi grid for the compliance curves
+N_GRID_DECOMP  <- 150        # grid for the exact variance decomposition
+
+# Cache, inputs and verification
+ALLOW_SKIPPED_CHECKS <- FALSE # keep FALSE: a check that cannot run stops the knit
+PREM_ARCHIVE <- "pcbi.1005697.s002.zip"   # Prem et al. (2017) S1 Dataset, from PLOS
+COVID_JUNE   <- file.path("outputs", "tables", "indonesia_covid_timeseries.csv")  # optional
+EXPECTED_MD5 <- c(prem_archive = "f5fbd72327806a88943f7a1f39680c11",
+                  prem_clean   = "cc18e268f32341d880fdbf9c682d0541",
+                  covid_cache  = "afc7b40766b3a658066b01b34f9de461")
+EXPECTED_R1  <- list(population_total = 272890093, n_weeks = 30L,
+                     total_cases = 278720, fit_start = as.Date("2020-03-03"))
+
+# Contact multipliers in force during the calibration window (baselines)
+BASELINES <- list(
+  `B0: none (R1 analysis)`                 = c(home = 1, work = 1.0, school = 1.0, other = 1.0),
+  `B1: schools closed`                     = c(home = 1, work = 1.0, school = 0.1, other = 1.0),
+  `B2: schools closed, work and other 70%` = c(home = 1, work = 0.7, school = 0.1, other = 0.7),
+  `B3: schools closed, work and other 50%` = c(home = 1, work = 0.5, school = 0.1, other = 0.5))
+MAIN_BASELINE  <- "B1: schools closed"
+COPULA_RHO     <- c(0, 0.5, 0.9)              # correlation of compliance across settings
+THRESH_GRID    <- seq(0.80, 0.99, by = 0.01)  # elimination threshold sweep
+N_IDENT_DRAWS  <- 500                         # posterior draws for distinguishability
+N_SHAPLEY_BOOT <- 100                         # bootstrap replicates (about 10 min)
+```
+
+# Packages, output folders and helper functions
+
+```{r setup-packages}
+cran_pkgs <- c("tidyverse", "readxl", "openxlsx", "COVID19", "rstan",
+               "bayesplot", "loo", "bridgesampling", "deSolve", "sensitivity",
+               "patchwork", "scales", "viridis", "ggrepel", "emoa", "remotes")
+miss <- cran_pkgs[!cran_pkgs %in% installed.packages()[, "Package"]]
+if (length(miss)) install.packages(miss)
+if (!"wpp2022" %in% installed.packages()[, "Package"])
+  remotes::install_github("PPgp/wpp2022")
+if (!"conmat" %in% installed.packages()[, "Package"]) {
+  tryCatch(install.packages("conmat", repos = c("https://idem-lab.r-universe.dev",
+                                                "https://cloud.r-project.org")),
+           error = function(e) remotes::install_github("idem-lab/conmat"))
+}
+suppressPackageStartupMessages({
+  invisible(lapply(c(setdiff(cran_pkgs, "remotes"), "wpp2022", "conmat"),
+                   library, character.only = TRUE))
+})
+options(mc.cores = parallel::detectCores())
+rstan::rstan_options(auto_write = TRUE)
+message("conmat ", packageVersion("conmat"), " | rstan ", packageVersion("rstan"))
+```
+
+```{r setup-paths}
+OUT        <- "BARN-CM_outputs"      # output folder
+PATH_DATA  <- file.path(OUT, "data")
+PATH_TAB   <- file.path(OUT, "tables")
+PATH_FIG   <- file.path(OUT, "figures")
+PATH_INT   <- file.path(OUT, "intermediate")
+PATH_STAN  <- file.path(OUT, "stan")
+PATH_VER   <- file.path(OUT, "verification")
+for (p in c(OUT, PATH_DATA, PATH_TAB, PATH_FIG, PATH_INT, PATH_STAN, PATH_VER))
+  if (!dir.exists(p)) dir.create(p, recursive = TRUE)
+
+AGE_LABELS <- c("0-4","5-9","10-14","15-19","20-24","25-29",
+                "30-34","35-39","40-44","45-49","50-54","55-59",
+                "60-64","65-69","70-74","75+")
+N_AGE     <- length(AGE_LABELS)
+IDX_YOUTH <- 2:4      # ages 5-19
+IDX_OLDER <- 13:16    # ages 60+
+SETTINGS  <- c("home", "work", "school", "other")
+PI_CHR    <- "\u03c0"
+PREM_FILE <- "MUestimates_Indonesia_clean.xlsx"
+```
+
+```{r reference-key-numbers}
+# Reference key numbers of the first revision, for the check at the end
+if (file.exists("KEY_NUMBERS_R1.csv"))
+  file.copy("KEY_NUMBERS_R1.csv", file.path(PATH_VER, "KEY_NUMBERS_R1.csv"),
+            overwrite = TRUE, copy.date = TRUE)
+```
+
+```{r setup-helpers}
+round_df <- function(df, d = 4)
+  dplyr::mutate(df, dplyr::across(where(is.numeric), ~ round(.x, d)))
+save_table <- function(df, name, digits = 4) {
+  fp <- file.path(PATH_TAB, paste0(name, ".csv"))
+  write.csv(round_df(as.data.frame(df), digits), fp, row.names = FALSE)
+  message("  table  -> ", fp)
+  invisible(fp)
+}
+save_figure <- function(plot, name, width = 8, height = 6) {
+  fp <- file.path(PATH_FIG, paste0(name, ".pdf"))
+  ggsave(fp, plot = plot, width = width, height = height, units = "in",
+         device = cairo_pdf)
+  message("  figure -> ", fp)
+  invisible(fp)
+}
+theme_barn <- function(base_size = 13) {
+  theme_minimal(base_size = base_size) +
+    theme(panel.grid.minor = element_blank(),
+          strip.background = element_rect(fill = "grey95", color = NA),
+          strip.text = element_text(face = "bold"),
+          plot.title = element_text(face = "bold"))
+}
+
+dominant_eigen <- function(M) max(Re(eigen(M, only.values = TRUE)$values))
+dominant_evec <- function(M) {
+  e <- eigen(M); v <- Re(e$vectors[, which.max(Re(e$values))])
+  if (sum(v) < 0) v <- -v
+  v / sum(v)
+}
+cosine <- function(a, b) sum(a * b) / sqrt(sum(a^2) * sum(b^2))
+group_rate <- function(z, pop, idx) sum(z[idx] * pop[idx]) / sum(pop[idx])
+mat_to_long <- function(M, value_name = "value") {
+  dimnames(M) <- list(AGE_LABELS, AGE_LABELS)
+  as.data.frame(M) |>
+    tibble::rownames_to_column("age_from") |>
+    tidyr::pivot_longer(-age_from, names_to = "age_to", values_to = value_name) |>
+    dplyr::mutate(age_from = factor(age_from, levels = AGE_LABELS),
+                  age_to   = factor(age_to,   levels = AGE_LABELS))
+}
+
+key_numbers <- list()
+add_key <- function(name, value) {
+  if (!length(value)) value <- NA
+  key_numbers[[name]] <<- as.character(value[1])
+  invisible(NULL)
+}
+
+# Complete-epidemic final size: z = 1 - exp(-K z), Newton from z = 0.99
+final_size_age <- function(K, Rnum = NULL, tol = 1e-12, maxit = 200) {
+  if (is.null(Rnum)) Rnum <- dominant_eigen(K)
+  n <- nrow(K)
+  if (Rnum <= 1) return(rep(0, n))
+  z <- rep(0.99, n)
+  for (it in seq_len(maxit)) {
+    e  <- exp(-as.vector(K %*% z))
+    dz <- solve(diag(n) - e * K, -(z - 1 + e))
+    z  <- pmin(pmax(z + dz, 1e-14), 1)
+    if (max(abs(dz)) < tol) break
+  }
+  z
+}
+```
+
+# Data
+
+## Population: UN WPP 2022, Indonesia 2020
+
+```{r population}
+get_wpp_pop <- function(yr) {
+  env <- new.env()
+  if (yr <= 2021) {
+    data("popAge1dt", package = "wpp2022", envir = env); df <- env$popAge1dt
+  } else {
+    data("popprojAge1dt", package = "wpp2022", envir = env); df <- env$popprojAge1dt
+  }
+  df <- as.data.frame(df)
+  if (!"pop" %in% names(df)) df$pop <- df$popM + df$popF
+  df |>
+    dplyr::filter(name == "Indonesia", year == .env$yr) |>
+    dplyr::transmute(age = as.numeric(age), pop = pop * 1000) |>
+    dplyr::arrange(age)
+}
+idn_pop <- get_wpp_pop(2020)
+pop_vec <- idn_pop |>
+  dplyr::mutate(band = pmin(floor(age / 5), 15)) |>
+  dplyr::group_by(band) |>
+  dplyr::summarise(pop = sum(pop), .groups = "drop") |>
+  dplyr::pull(pop)
+stopifnot(length(pop_vec) == N_AGE)
+names(pop_vec) <- AGE_LABELS
+save_table(tibble::tibble(age_group = AGE_LABELS, population = pop_vec), "D_population_2020", 0)
+add_key("population_2020_total", round(sum(pop_vec)))
+```
+
+## Prem et al. (2017) contact matrices for Indonesia
+
+```{r prem-matrices}
+read_matrix_sheet <- function(path, sheet) {
+  raw <- suppressMessages(readxl::read_excel(path, sheet = sheet, col_names = FALSE))
+  m <- suppressWarnings(sapply(raw, as.numeric))
+  m <- as.matrix(m)
+  if (anyNA(m[1, ])) m <- m[-1, , drop = FALSE]     # drop a header row if present
+  if (ncol(m) == 17) m <- m[, -1, drop = FALSE]     # drop a label column if present
+  stopifnot(identical(dim(m), c(16L, 16L)), !anyNA(m))
+  dimnames(m) <- list(AGE_LABELS, AGE_LABELS)
+  m
+}
+C_prem <- read_matrix_sheet(PREM_FILE, "MUestimates_all_locations")
+S_prem <- list(home   = read_matrix_sheet(PREM_FILE, "MUestimates_home"),
+               work   = read_matrix_sheet(PREM_FILE, "MUestimates_work"),
+               school = read_matrix_sheet(PREM_FILE, "MUestimates_school"),
+               other  = read_matrix_sheet(PREM_FILE, "MUestimates_other_locations"))
+err_prem <- max(abs(Reduce(`+`, S_prem) - C_prem))
+message("Prem: rho = ", round(dominant_eigen(C_prem), 3),
+        " | settings sum error = ", signif(err_prem, 3))
+if (err_prem > 1e-4) warning("Prem setting sheets do not sum to all locations.")
+```
+
+## conmat contact matrices, generated from the package
+
+```{r conmat-matrices}
+get_polymod_models <- function() {
+  if (exists("polymod_setting_models", envir = globalenv()))
+    return(get("polymod_setting_models", envir = globalenv()))
+  e <- new.env()
+  shipped <- tryCatch({
+    data("polymod_setting_models", package = "conmat", envir = e)
+    exists("polymod_setting_models", envir = e)
+  }, warning = function(w) FALSE, error = function(err) FALSE)
+  if (shipped) {
+    m <- e$polymod_setting_models
+  } else {
+    fp_m <- file.path(PATH_INT, "polymod_setting_models.rds")
+    if (file.exists(fp_m)) {
+      m <- readRDS(fp_m)
+    } else {
+      message("Fitting conmat POLYMOD models once (10 to 40 minutes) ...")
+      m <- conmat::fit_setting_contacts(conmat::get_polymod_setting_data(),
+                                        population = conmat::get_polymod_population())
+      saveRDS(m, fp_m)
+    }
+  }
+  assign("polymod_setting_models", m, envir = globalenv())
+  m
+}
+
+reciprocity_error <- function(M, pop = pop_vec) {
+  Tm <- pop * M
+  sum(abs(Tm - t(Tm))) / sum(Tm)
+}
+
+fp_cm <- file.path(PATH_INT, "conmat_settings_IDN2020.rds")
+if (file.exists(fp_cm)) {
+  conmat_out <- readRDS(fp_cm)
+} else {
+  pop_df <- data.frame(lower.age.limit = idn_pop$age, population = idn_pop$pop)
+  pop_cm <- tryCatch(
+    conmat::as_conmat_population(pop_df, age = lower.age.limit, population = population),
+    error = function(e) pop_df)
+  models <- get_polymod_models()
+  brks <- c(seq(0, 75, by = 5), Inf)
+  pred <- tryCatch(
+    conmat::extrapolate_polymod(population = pop_cm, age_breaks = brks),
+    error = function(err) {
+      message("extrapolate_polymod failed (", err$message, "); using predict_setting_contacts()")
+      conmat::predict_setting_contacts(population = pop_cm, contact_model = models,
+                                       age_breaks = brks)
+    })
+  to_m <- function(x) { m <- as.matrix(unclass(x)); storage.mode(m) <- "numeric"
+                        dimnames(m) <- NULL; m }
+  raw <- setNames(lapply(SETTINGS, function(s) to_m(pred[[s]])), SETTINGS)
+  stopifnot(all(sapply(raw, function(m) identical(dim(m), c(16L, 16L)))))
+  all_raw <- Reduce(`+`, raw)
+  err_as_is <- reciprocity_error(all_raw)
+  err_trans <- reciprocity_error(t(all_raw))
+  transpose_it <- err_trans < err_as_is
+  S <- lapply(raw, function(M) { if (transpose_it) M <- t(M)
+                                 dimnames(M) <- list(AGE_LABELS, AGE_LABELS); M })
+  conmat_out <- list(S = S, transposed = transpose_it,
+                     recip_err_used = min(err_as_is, err_trans),
+                     recip_err_other = max(err_as_is, err_trans),
+                     version = as.character(packageVersion("conmat")))
+  saveRDS(conmat_out, fp_cm)
+}
+S_conmat <- conmat_out$S
+C_conmat <- Reduce(`+`, S_conmat)
+message("conmat: rho = ", round(dominant_eigen(C_conmat), 3),
+        " | transposed = ", conmat_out$transposed,
+        " | reciprocity error ", round(conmat_out$recip_err_used, 4),
+        " (other orientation ", round(conmat_out$recip_err_other, 4), ")")
+add_key("conmat_version", conmat_out$version)
+add_key("conmat_reciprocity_error", round(conmat_out$recip_err_used, 4))
+add_key("prem_reciprocity_error", round(reciprocity_error(C_prem), 4))
+
+# Keep a copy of the generated matrices for the data availability statement
+wb_list <- c(list(MUestimates_all_locations = C_conmat),
+             setNames(S_conmat, paste0("MUestimates_", c("home", "work", "school",
+                                                          "other_locations"))))
+openxlsx::write.xlsx(lapply(wb_list, as.data.frame),
+                     file.path(PATH_DATA, "conmat_Indonesia_2020_generated.xlsx"),
+                     colNames = FALSE, overwrite = TRUE)
+write.csv(as.data.frame(C_conmat), file.path(PATH_DATA, "conmat_Indonesia_2020_all.csv"))
+
+# Sensitivity variant: conmat all-locations split by Prem's setting shares
+C_prem_all <- Reduce(`+`, S_prem)
+S_conmat_premsplit <- lapply(S_prem, function(M)
+  ifelse(C_prem_all > 0, M / C_prem_all, 0) * C_conmat)
+```
+
+## COVID-19 cases and policy indices (COVID-19 Data Hub)
+
+```{r covid-data}
+fp_cov <- file.path(PATH_DATA, "covid19_IDN_level1.rds")
+if (file.exists(fp_cov)) {
+  idn_covid_raw <- readRDS(fp_cov)
+} else {
+  idn_covid_raw <- as.data.frame(COVID19::covid19(country = "IDN", level = 1, verbose = FALSE))
+  saveRDS(idn_covid_raw, fp_cov)
+}
+idn_daily <- idn_covid_raw |>
+  dplyr::transmute(date = as.Date(date), confirmed = as.numeric(confirmed)) |>
+  dplyr::filter(!is.na(confirmed)) |>
+  dplyr::arrange(date) |>
+  dplyr::mutate(new_cases = c(NA, diff(confirmed))) |>
+  dplyr::filter(!is.na(new_cases), new_cases >= 0)
+fit_window <- dplyr::filter(idn_daily, date >= as.Date("2020-03-02"),
+                            date <= as.Date("2021-01-31"))
+fit_weekly <- fit_window |>
+  dplyr::mutate(week = as.integer(floor(as.numeric(date - min(date)) / 7))) |>
+  dplyr::group_by(week) |>
+  dplyr::summarise(date = min(date), cases = round(sum(new_cases)), .groups = "drop") |>
+  dplyr::filter(cases > 0) |>
+  dplyr::arrange(date) |>
+  dplyr::slice(1:min(30, dplyr::n()))
+T_obs   <- nrow(fit_weekly)
+ts_days <- seq(7, by = 7, length.out = T_obs)
+if (any(diff(fit_weekly$week) != 1)) warning("Weekly series has gaps.")
+write.csv(fit_weekly, file.path(PATH_DATA, "weekly_cases_fit_window.csv"), row.names = FALSE)
+add_key("fit_window_start", min(fit_weekly$date))
+add_key("fit_window_end", max(fit_weekly$date) + 6)
+add_key("n_weeks", T_obs)
+add_key("total_cases_fit_window", sum(fit_weekly$cases))
+
+policy_cols <- intersect(c("stringency_index", "school_closing", "workplace_closing",
+                           "gatherings_restrictions", "stay_home_restrictions"),
+                         names(idn_covid_raw))
+idn_policy <- idn_covid_raw |>
+  dplyr::mutate(date = as.Date(date)) |>
+  dplyr::select(date, dplyr::any_of(policy_cols))
+```
+
+# Verification of inputs and contact matrices (stops the knit if a check fails)
+
+```{r verify-helpers}
+VER <- list()
+add_check <- function(id, check, value, criterion, pass, hard = TRUE) {
+  res <- if (is.na(pass)) "SKIPPED" else if (isTRUE(pass)) "PASS" else if (hard) "FAIL" else "NOTE"
+  VER[[length(VER) + 1]] <<- tibble::tibble(id = id, check = check,
+                                           value = paste(value, collapse = "; "),
+                                           criterion = criterion, result = res, hard = hard)
+  invisible(res)
+}
+write_verification <- function(stage) {
+  tab <- dplyr::bind_rows(VER)
+  write.csv(tab, file.path(PATH_VER, "verification_checks.csv"), row.names = FALSE)
+  pk <- function(p) if (requireNamespace(p, quietly = TRUE)) as.character(packageVersion(p)) else "not installed"
+  bad <- tab$result == "FAIL" | (tab$result == "SKIPPED" & tab$hard & !ALLOW_SKIPPED_CHECKS)
+  hdr <- c("BARN-CM pipeline: verification log",
+           paste("Stage reached:", stage),
+           paste("Run at:", format(Sys.time(), "%Y-%m-%d %H:%M:%S %Z")),
+           paste("R:", R.version.string, "|", R.version$platform),
+           paste0("Packages: conmat ", pk("conmat"), ", rstan ", pk("rstan"), ", COVID19 ",
+                  pk("COVID19"), ", wpp2022 ", pk("wpp2022"), ", deSolve ", pk("deSolve")),
+           paste("Seed:", SEED),
+           "Convention: rows = age of individual, columns = age of contact.", "")
+  body <- sprintf("[%s] %s %s\n         value: %s\n         criterion: %s",
+                  tab$result, tab$id, tab$check, tab$value, tab$criterion)
+  foot <- c("", sprintf("Summary: %d checks | %d PASS | %d FAIL | %d NOTE | %d SKIPPED%s",
+                        nrow(tab), sum(tab$result == "PASS"), sum(tab$result == "FAIL"),
+                        sum(tab$result == "NOTE"), sum(tab$result == "SKIPPED"),
+                        if (ALLOW_SKIPPED_CHECKS) " (skips allowed: test mode)" else ""))
+  writeLines(c(hdr, body, foot), file.path(PATH_VER, "VERIFICATION_LOG.txt"))
+  if (any(bad)) stop("Verification failed (", paste(tab$id[bad], collapse = ", "),
+                     "): see ", file.path(PATH_VER, "VERIFICATION_LOG.txt"))
+  message("Verification, ", stage, ": ", sum(tab$result == "PASS"), " checks passed")
+  invisible(tab)
+}
+md5_of <- function(f) if (file.exists(f)) unname(tools::md5sum(f)) else NA_character_
+```
+
+```{r verify-inputs}
+## Provenance of the input files
+m_arch <- md5_of(PREM_ARCHIVE); m_clean <- md5_of(PREM_FILE); m_cov <- md5_of(fp_cov)
+add_check("V01", "MD5 of the Prem et al. (2017) S1 Dataset archive (PLOS file pcbi.1005697.s002.zip)",
+          m_arch, paste("equals", EXPECTED_MD5[["prem_archive"]]),
+          if (is.na(m_arch)) NA else m_arch == EXPECTED_MD5[["prem_archive"]])
+add_check("V02", paste("MD5 of the Prem Indonesia file read by the pipeline,", PREM_FILE),
+          m_clean, paste("equals", EXPECTED_MD5[["prem_clean"]]),
+          if (is.na(m_clean)) NA else m_clean == EXPECTED_MD5[["prem_clean"]])
+add_check("V03", "MD5 of the cached COVID-19 Data Hub download",
+          m_cov, paste("equals the file used for the paper,", EXPECTED_MD5[["covid_cache"]],
+                       "(a new download may differ; V12 checks the series itself)"),
+          m_cov == EXPECTED_MD5[["covid_cache"]], hard = FALSE)
+
+## The file used equals the original archive, sheet by sheet
+v04 <- NA; d04 <- NA
+if (file.exists(PREM_ARCHIVE)) {
+  td <- tempfile("prem_"); dir.create(td)
+  utils::unzip(PREM_ARCHIVE, exdir = td)
+  sh <- c("all_locations", "home", "work", "school", "other_locations")
+  d04 <- sapply(sh, function(s) {
+    fa <- list.files(td, pattern = paste0("^MUestimates_", s, "_1\\.xlsx$"),
+                     recursive = TRUE, full.names = TRUE)
+    a <- suppressMessages(readxl::read_excel(fa, sheet = "Indonesia", col_names = TRUE))
+    a <- as.matrix(a); storage.mode(a) <- "numeric"
+    b <- read_matrix_sheet(PREM_FILE, paste0("MUestimates_", s))
+    if (!identical(dim(a), dim(b))) return(Inf)
+    max(abs(unname(a) - unname(b)))
+  })
+  v04 <- all(d04 < 1e-10)
+  unlink(td, recursive = TRUE)
+}
+add_check("V04", "Prem Indonesia matrices used = sheet 'Indonesia' of the original archive files (all locations and 4 settings), no transposition",
+          paste(names(d04), signif(d04, 2)), "max |difference| < 1e-10 in every matrix", v04)
+
+## Setting sums
+add_check("V05", "Prem: home + work + school + other = all locations",
+          signif(err_prem, 3), "max |difference| < 1e-8", err_prem < 1e-8)
+
+## Orientation: reciprocity N_i C_ij = N_j C_ji holds (approximately) only in the right orientation
+orient_tab <- purrr::imap_dfr(list(`Prem 2017` = c(list(all = C_prem), S_prem),
+                                   conmat = c(list(all = C_conmat), S_conmat)), function(M, nm)
+  tibble::tibble(source = nm, matrix = names(M),
+                 recip_error_as_used = sapply(M, reciprocity_error),
+                 recip_error_transposed = sapply(M, function(m) reciprocity_error(t(m)))))
+write.csv(round_df(orient_tab, 4), file.path(PATH_VER, "orientation_reciprocity.csv"), row.names = FALSE)
+for (nm in c("Prem 2017", "conmat")) {
+  o <- dplyr::filter(orient_tab, source == nm)
+  add_check(ifelse(nm == "conmat", "V07", "V06"),
+            paste0(nm, ": reciprocity error lower in the orientation used than transposed (all locations and each setting)"),
+            sprintf("%s %.3f vs %.3f", o$matrix, o$recip_error_as_used, o$recip_error_transposed),
+            "as used < transposed for all 5 matrices",
+            all(o$recip_error_as_used < o$recip_error_transposed))
+}
+add_check("V08", "conmat all-locations matrix is close to reciprocal",
+          round(reciprocity_error(C_conmat), 4), "< 0.05", reciprocity_error(C_conmat) < 0.05)
+
+## conmat regenerated from the package now equals the matrices used
+v09 <- NA; d09 <- NA; d09_all <- NA
+if (requireNamespace("conmat", quietly = TRUE) && exists("idn_pop")) {
+  pop_df2 <- data.frame(lower.age.limit = idn_pop$age, population = idn_pop$pop)
+  pop_cm2 <- tryCatch(conmat::as_conmat_population(pop_df2, age = lower.age.limit, population = population),
+                      error = function(e) pop_df2)
+  brks2 <- c(seq(0, 75, by = 5), Inf)
+  pred2 <- tryCatch(conmat::extrapolate_polymod(population = pop_cm2, age_breaks = brks2),
+                    error = function(err) conmat::predict_setting_contacts(
+                      population = pop_cm2, contact_model = get_polymod_models(), age_breaks = brks2))
+  to_m2 <- function(x) { m <- as.matrix(unclass(x)); storage.mode(m) <- "numeric"; dimnames(m) <- NULL; m }
+  raw2 <- setNames(lapply(SETTINGS, function(s) to_m2(pred2[[s]])), SETTINGS)
+  S2 <- lapply(raw2, function(M) if (isTRUE(conmat_out$transposed)) t(M) else M)
+  d09 <- sapply(SETTINGS, function(s) max(abs(S2[[s]] - unname(S_conmat[[s]]))))
+  if (!is.null(pred2$all)) d09_all <- max(abs(Reduce(`+`, raw2) - to_m2(pred2$all)))
+  v09 <- all(d09 < 1e-8) && (is.na(d09_all) || d09_all < 1e-8)
+}
+add_check("V09", paste0("conmat ", if (requireNamespace("conmat", quietly = TRUE)) packageVersion("conmat") else "",
+                        ": matrices regenerated now with extrapolate_polymod() equal the matrices used; settings sum to conmat's all-locations output"),
+          c(paste(names(d09), signif(d09, 2)), paste("sum vs all", signif(d09_all, 2))),
+          "max |difference| < 1e-8", v09)
+
+## Plausibility of orientation: school contacts concentrate among school-age individuals
+sch_ratio <- sapply(list(`Prem 2017` = S_prem$school, conmat = S_conmat$school), function(M)
+  mean(rowSums(M)[IDX_YOUTH]) / mean(rowSums(M)[6:12]))
+add_check("V10", "School contacts per person, ages 5-19 relative to ages 25-59",
+          sprintf("%s %.1f", names(sch_ratio), sch_ratio), "> 3 for both sources", all(sch_ratio > 3))
+
+## Population and COVID-19 series
+add_check("V11", "Indonesia 2020 population (wpp2022), 16 groups",
+          format(round(sum(pop_vec)), big.mark = ","),
+          paste("equals", format(EXPECTED_R1$population_total, big.mark = ","), "and 16 positive groups"),
+          round(sum(pop_vec)) == EXPECTED_R1$population_total && length(pop_vec) == 16 && all(pop_vec > 0))
+add_check("V12", "Weekly fitting series: weeks, total cases, first day, consecutive weeks",
+          sprintf("%d weeks, %s cases, from %s, gaps %d", T_obs, format(sum(fit_weekly$cases), big.mark = ","),
+                  min(fit_weekly$date), sum(diff(fit_weekly$week) != 1)),
+          sprintf("%d weeks, %s cases, from %s, no gaps", EXPECTED_R1$n_weeks,
+                  format(EXPECTED_R1$total_cases, big.mark = ","), EXPECTED_R1$fit_start),
+          T_obs == EXPECTED_R1$n_weeks && sum(fit_weekly$cases) == EXPECTED_R1$total_cases &&
+            min(fit_weekly$date) == EXPECTED_R1$fit_start && all(diff(fit_weekly$week) == 1))
+v13 <- NA; val13 <- "earlier download not present"
+if (file.exists(COVID_JUNE)) {
+  jn <- read.csv(COVID_JUNE) |> dplyr::transmute(date = as.Date(date), confirmed_june = as.numeric(confirmed))
+  oc <- idn_covid_raw |> dplyr::transmute(date = as.Date(date), confirmed_oct = as.numeric(confirmed))
+  win <- dplyr::inner_join(jn, oc, by = "date") |>
+    dplyr::filter(date >= EXPECTED_R1$fit_start, date <= max(fit_weekly$date) + 6)
+  v13 <- nrow(win) == as.integer(max(fit_weekly$date) + 6 - EXPECTED_R1$fit_start) + 1 &&
+    all(win$confirmed_june == win$confirmed_oct)
+  val13 <- sprintf("%d days compared, %d differ", nrow(win), sum(win$confirmed_june != win$confirmed_oct))
+}
+add_check("V13", "Cumulative confirmed cases: June 2026 download = download used, every day of the fitting window",
+          val13, "no day differs", v13, hard = FALSE)
+write_verification("inputs and matrices")
+```
+
+# Layer 1: compare the two contact matrices
+
+```{r L1-summary}
+mat_summary <- function(M, nm) {
+  ev <- eigen(M, only.values = TRUE)$values
+  tibble::tibble(matrix = nm,
+                 mean_contacts_per_person = sum(rowSums(M) * pop_vec) / sum(pop_vec),
+                 dominant_eigenvalue = Re(ev[1]),
+                 second_eigenvalue = Re(ev[2]),
+                 trace = sum(diag(M)),
+                 frobenius_norm = norm(M, "F"),
+                 reciprocity_error = reciprocity_error(M))
+}
+L1_tab <- dplyr::bind_rows(mat_summary(C_prem, "Prem 2017"),
+                           mat_summary(C_conmat, "conmat"))
+save_table(L1_tab, "L1_matrix_summary")
+print(L1_tab)
+
+rho_p <- dominant_eigen(C_prem); rho_c <- dominant_eigen(C_conmat)
+ev_p <- dominant_evec(C_prem); ev_c <- dominant_evec(C_conmat)
+Np <- C_prem / rho_p; Nc <- C_conmat / rho_c
+L1_compare <- tibble::tibble(
+  quantity = c("rho conmat / rho Prem",
+               "relative Frobenius difference (raw)",
+               "relative Frobenius difference (each scaled by its rho)",
+               "cell correlation",
+               "dominant eigenvector cosine similarity",
+               "contacts per person, conmat / Prem"),
+  value = c(rho_c / rho_p,
+            norm(C_conmat - C_prem, "F") / norm(C_prem, "F"),
+            norm(Nc - Np, "F") / norm(Np, "F"),
+            cor(as.vector(C_conmat), as.vector(C_prem)),
+            cosine(ev_p, ev_c),
+            L1_tab$mean_contacts_per_person[2] / L1_tab$mean_contacts_per_person[1]))
+save_table(L1_compare, "L1_scale_vs_structure")
+print(L1_compare)
+add_key("rho_prem", round(rho_p, 3)); add_key("rho_conmat", round(rho_c, 3))
+add_key("rho_ratio_conmat_prem", round(rho_c / rho_p, 4))
+add_key("structure_diff_scaled", round(L1_compare$value[3], 4))
+add_key("cell_correlation", round(L1_compare$value[4], 4))
+add_key("eigvec_cosine", round(L1_compare$value[5], 4))
+
+age_tab <- tibble::tibble(
+  age_group = factor(AGE_LABELS, levels = AGE_LABELS),
+  contacts_prem = rowSums(C_prem), contacts_conmat = rowSums(C_conmat),
+  eigvec_prem = ev_p, eigvec_conmat = ev_c) |>
+  dplyr::mutate(ratio_contacts = contacts_conmat / contacts_prem)
+save_table(age_tab, "L1_contacts_and_eigenvectors_by_age")
+
+share_tab <- purrr::imap_dfr(list(`Prem 2017` = S_prem, conmat = S_conmat), function(S, nm) {
+  tot <- Reduce(`+`, S)
+  tibble::tibble(source = nm, setting = SETTINGS,
+                 dominant_eigenvalue = sapply(S[SETTINGS], dominant_eigen),
+                 share_all_contacts = sapply(S[SETTINGS], sum) / sum(tot),
+                 share_contacts_ages_5_19 = sapply(S[SETTINGS], function(M)
+                   sum(M[IDX_YOUTH, ]) / sum(tot[IDX_YOUTH, ])),
+                 share_contacts_ages_60plus = sapply(S[SETTINGS], function(M)
+                   sum(M[IDX_OLDER, ]) / sum(tot[IDX_OLDER, ])))
+})
+save_table(share_tab, "L1_setting_shares")
+print(share_tab)
+sch <- dplyr::filter(share_tab, setting == "school")
+add_key("school_share_youth_prem", round(sch$share_contacts_ages_5_19[1], 4))
+add_key("school_share_youth_conmat", round(sch$share_contacts_ages_5_19[2], 4))
+```
+
+```{r L1-figures, fig.width=12, fig.height=5.5}
+fmax <- max(C_prem, C_conmat)
+plot_mat <- function(M, title) {
+  ggplot(mat_to_long(M), aes(age_from, age_to, fill = value)) +
+    geom_tile(color = "white", linewidth = 0.1) +
+    scale_fill_viridis_c(option = "magma", direction = -1, limits = c(0, fmax),
+                         name = "Contacts\nper day") +
+    coord_equal() +
+    labs(title = title, x = "Age of individual", y = "Age of contact") +
+    theme_barn(12) + theme(axis.text.x = element_text(angle = 45, hjust = 1))
+}
+fig_L1_heat <- plot_mat(C_prem, "Prem 2017") + plot_mat(C_conmat, "conmat") +
+  patchwork::plot_layout(guides = "collect")
+save_figure(fig_L1_heat, "fig_L1_matrix_heatmaps", 12, 5.5)
+print(fig_L1_heat)
+
+lim <- max(abs(C_conmat - C_prem))
+fig_L1_diff <- ggplot(mat_to_long(C_conmat - C_prem, "d"), aes(age_from, age_to, fill = d)) +
+  geom_tile(color = "white", linewidth = 0.1) +
+  scale_fill_gradient2(low = "#2166AC", mid = "white", high = "#B2182B", midpoint = 0,
+                       limits = c(-lim, lim), name = "conmat\nminus Prem") +
+  coord_equal() +
+  labs(title = "Where the two matrices disagree", x = "Age of individual",
+       y = "Age of contact") +
+  theme_barn(12) + theme(axis.text.x = element_text(angle = 45, hjust = 1))
+save_figure(fig_L1_diff, "fig_L1_difference_heatmap", 8, 7)
+
+fig_L1_age <- age_tab |>
+  tidyr::pivot_longer(c(contacts_prem, contacts_conmat), names_to = "source",
+                      values_to = "contacts") |>
+  dplyr::mutate(source = ifelse(source == "contacts_prem", "Prem 2017", "conmat")) |>
+  ggplot(aes(age_group, contacts, color = source, group = source)) +
+  geom_line(linewidth = 1.1) + geom_point(size = 2) +
+  scale_color_manual(values = c(`Prem 2017` = "#377EB8", conmat = "#E41A1C"), name = NULL) +
+  labs(title = "Daily contacts per person by age", x = "Age group", y = "Contacts per day") +
+  theme_barn(12) + theme(axis.text.x = element_text(angle = 45, hjust = 1),
+                         legend.position = "top")
+fig_L1_evec <- age_tab |>
+  tidyr::pivot_longer(c(eigvec_prem, eigvec_conmat), names_to = "source",
+                      values_to = "weight") |>
+  dplyr::mutate(source = ifelse(source == "eigvec_prem", "Prem 2017", "conmat")) |>
+  ggplot(aes(age_group, weight, fill = source)) +
+  geom_col(position = position_dodge(0.8), width = 0.75) +
+  scale_fill_manual(values = c(`Prem 2017` = "#377EB8", conmat = "#E41A1C"), name = NULL) +
+  labs(title = "Dominant eigenvector (epidemic age profile)", x = "Age group",
+       y = "Normalised weight") +
+  theme_barn(12) + theme(axis.text.x = element_text(angle = 45, hjust = 1),
+                         legend.position = "top")
+save_figure(fig_L1_age / fig_L1_evec, "fig_L1_contacts_and_eigenvectors", 11, 9)
+
+share_age <- purrr::imap_dfr(list(`Prem 2017` = S_prem, conmat = S_conmat), function(S, nm) {
+  tot <- rowSums(Reduce(`+`, S))
+  purrr::map_dfr(SETTINGS, function(s) tibble::tibble(
+    source = nm, setting = s, age_group = factor(AGE_LABELS, levels = AGE_LABELS),
+    share = rowSums(S[[s]]) / tot))
+})
+fig_L1_share <- ggplot(share_age, aes(age_group, share, color = source, group = source)) +
+  geom_line(linewidth = 1.1) + geom_point(size = 1.8) +
+  facet_wrap(~ setting, ncol = 2) +
+  scale_y_continuous(labels = scales::percent) +
+  scale_color_manual(values = c(`Prem 2017` = "#377EB8", conmat = "#E41A1C"), name = NULL) +
+  labs(title = "Share of each age group's contacts by setting", x = "Age group",
+       y = "Share of contacts") +
+  theme_barn(12) + theme(legend.position = "top",
+                         axis.text.x = element_text(angle = 45, hjust = 1))
+save_figure(fig_L1_share, "fig_L1_setting_shares", 12, 7)
+print(fig_L1_share)
+```
+
+# Layer 3: Bayesian calibration
+
+## Age aggregation (4 and 8 groups) and spectral-radius grid of the mixture
+
+```{r aggregation}
+aggregate_contact_matrix <- function(C, gi) {
+  g <- sort(unique(gi)); A <- length(g)
+  Ca <- matrix(0, A, A); pa <- numeric(A)
+  for (I in seq_len(A)) {
+    ii <- which(gi == g[I]); pa[I] <- sum(pop_vec[ii]); w <- pop_vec[ii] / pa[I]
+    for (J in seq_len(A)) Ca[I, J] <- sum(w * rowSums(C[ii, which(gi == g[J]), drop = FALSE]))
+  }
+  list(C = Ca, pop = pa)
+}
+pi_grid_stan <- seq(0, 1, length.out = K_RHO_GRID)
+make_agg <- function(gi) {
+  ap <- aggregate_contact_matrix(C_prem, gi); ac <- aggregate_contact_matrix(C_conmat, gi)
+  rho_grid <- sapply(pi_grid_stan, function(p) dominant_eigen(p * ac$C + (1 - p) * ap$C))
+  list(C_prem = ap$C, C_conmat = ac$C, pop = ap$pop, rho_grid = rho_grid,
+       rho_prem = rho_grid[1], rho_conmat = rho_grid[K_RHO_GRID])
+}
+agg4 <- make_agg(rep(1:4, each = 4))
+agg8 <- make_agg(rep(1:8, each = 2))
+
+agg_check <- purrr::map_dfr(list(`4 groups` = agg4, `8 groups` = agg8), function(a) {
+  lin <- (1 - pi_grid_stan) * a$rho_prem + pi_grid_stan * a$rho_conmat
+  tibble::tibble(rho_prem_agg = a$rho_prem, rho_conmat_agg = a$rho_conmat,
+                 rho_prem_full = rho_p, rho_conmat_full = rho_c,
+                 max_linear_approx_error = max(abs(a$rho_grid - lin)))
+}, .id = "aggregation")
+save_table(agg_check, "L3_aggregation_spectral_check")
+print(agg_check)
+```
+
+```{r verify-aggregation}
+# Age aggregation used in the Stan fit: population-weighted row average, column sum.
+# It must keep the total number of contacts in the population, and the spectral
+# radius grid passed to Stan must match exact eigenvalues.
+tot_contacts <- function(C, pop) sum(rowSums(C) * pop)
+agg_rows <- purrr::imap_dfr(list(`4 groups` = list(a = agg4, gi = rep(1:4, each = 4)),
+                                 `8 groups` = list(a = agg8, gi = rep(1:8, each = 2))), function(x, nm) {
+  a <- x$a
+  mid <- (pi_grid_stan[-1] + pi_grid_stan[-K_RHO_GRID]) / 2
+  exact_mid <- sapply(mid, function(p) dominant_eigen(p * a$C_conmat + (1 - p) * a$C_prem))
+  interp_mid <- approx(pi_grid_stan, a$rho_grid, xout = mid)$y
+  tibble::tibble(aggregation = nm,
+                 rel_err_total_prem = abs(tot_contacts(a$C_prem, a$pop) / tot_contacts(C_prem, pop_vec) - 1),
+                 rel_err_total_conmat = abs(tot_contacts(a$C_conmat, a$pop) / tot_contacts(C_conmat, pop_vec) - 1),
+                 pop_error = abs(sum(a$pop) - sum(pop_vec)),
+                 grid_end_error = max(abs(a$rho_grid[1] - dominant_eigen(a$C_prem)),
+                                      abs(a$rho_grid[K_RHO_GRID] - dominant_eigen(a$C_conmat))),
+                 max_interp_error = max(abs(interp_mid - exact_mid)))
+})
+write.csv(agg_rows, file.path(PATH_VER, "aggregation_checks.csv"), row.names = FALSE)
+add_check("V14", "Age aggregation keeps the total number of daily contacts (both matrices, 4 and 8 groups)",
+          sprintf("%s: %.1e, %.1e", agg_rows$aggregation, agg_rows$rel_err_total_prem, agg_rows$rel_err_total_conmat),
+          "relative error < 1e-10",
+          all(agg_rows$rel_err_total_prem < 1e-10, agg_rows$rel_err_total_conmat < 1e-10, agg_rows$pop_error < 1))
+add_check("V15", "Spectral-radius grid passed to Stan: end points exact, linear interpolation error at mid-points",
+          sprintf("%s: ends %.1e, interpolation %.1e", agg_rows$aggregation, agg_rows$grid_end_error, agg_rows$max_interp_error),
+          "end points < 1e-10, interpolation < 1e-4",
+          all(agg_rows$grid_end_error < 1e-10, agg_rows$max_interp_error < 1e-4))
+write_verification("inputs, matrices and aggregation")
+```
+
+## Stan programs and fitting helpers
+
+```{r stan-code}
+stan_functions <- '
+functions {
+  vector seir_age(real t, vector y, real beta, real sigma, real gamma,
+                  int A, matrix C, vector N_a) {
+    vector[A] S = y[1:A];
+    vector[A] E = y[(A + 1):(2 * A)];
+    vector[A] I = y[(2 * A + 1):(3 * A)];
+    vector[A] lambda = beta * (C * (I ./ N_a));
+    vector[A] dS = -S .* lambda;
+    vector[A] dE =  S .* lambda - sigma * E;
+    vector[A] dI =  sigma * E - gamma * I;
+    vector[A] dR =  gamma * I;
+    vector[A] dC =  sigma * E;
+    return append_row(append_row(append_row(append_row(dS, dE), dI), dR), dC);
+  }
+  vector weekly_inc(array[] vector y_sol, int A, int T) {
+    vector[T] inc;
+    vector[A] C_prev = rep_vector(0.0, A);
+    for (k in 1:T) {
+      vector[A] C_now = y_sol[k][(4 * A + 1):(5 * A)];
+      vector[A] d = C_now - C_prev;
+      for (a in 1:A) if (d[a] < 0) d[a] = 0;
+      inc[k] = sum(d);
+      C_prev = C_now;
+    }
+    return inc;
+  }
+}
+'
+stan_common_data <- '
+  int<lower=1> A;
+  int<lower=1> T;
+  vector[A] N_a;
+  array[T] int<lower=0> cases;
+  array[T] real ts;
+  real t0;
+'
+stan_common_par <- '
+  real<lower=1.0, upper=5.0>  R0;
+  real<lower=2.0, upper=10.0> latent_period;
+  real<lower=3.0, upper=14.0> infectious_period;
+  real<lower=0, upper=1>      rho;
+  real<lower=0>               phi_inv;
+  real<lower=-20, upper=-5>   log_I0_frac;
+'
+stan_common_tp <- '
+  real sigma = 1.0 / latent_period;
+  real gamma = 1.0 / infectious_period;
+  real phi   = 1.0 / phi_inv;
+  real I0_frac = exp(log_I0_frac);
+  vector[A] I0 = I0_frac * N_a;
+  vector[5 * A] y0 = append_row(append_row(append_row(append_row(N_a - 2 * I0, I0), I0),
+                                           rep_vector(0.0, A)), rep_vector(0.0, A));
+'
+stan_common_model <- '
+  R0                ~ normal(2.5, 0.6);
+  latent_period     ~ normal(5.2, 1.0);
+  infectious_period ~ normal(6.5, 1.5);
+  rho               ~ beta(2, 8);
+  phi_inv           ~ exponential(1);
+  log_I0_frac       ~ normal(-12, 1.5);
+  {
+    vector[T] inc = weekly_inc(ode_rk45_tol(seir_age, y0, t0, ts, 1e-5, 1e-5, 5000,
+                                            beta, sigma, gamma, A, C_use, N_a), A, T);
+    cases ~ neg_binomial_2(rho * inc + 1e-6, phi);
+  }
+'
+stan_common_gq <- '
+  vector[T] incidence_pred = weekly_inc(ode_rk45_tol(seir_age, y0, t0, ts, 1e-5, 1e-5, 5000,
+                                        beta, sigma, gamma, A, C_use, N_a), A, T);
+  array[T] int cases_rep;
+  vector[T] log_lik;
+  for (k in 1:T) {
+    real mu = rho * incidence_pred[k] + 1e-6;
+    cases_rep[k] = neg_binomial_2_rng(mu, phi);
+    log_lik[k] = neg_binomial_2_lpmf(cases[k] | mu, phi);
+  }
+'
+
+stan_mix <- paste0(stan_functions,
+'data {', stan_common_data, '
+  matrix[A, A] C_prem;
+  matrix[A, A] C_conmat;
+  int<lower=2> K;
+  vector[K] rho_grid;
+}
+parameters {', stan_common_par, '
+  real<lower=0, upper=1> pi;
+}
+transformed parameters {', stan_common_tp, '
+  matrix[A, A] C_use = pi * C_conmat + (1 - pi) * C_prem;
+  real rho_C = rho_grid[K];
+  real beta;
+  for (k in 1:(K - 1)) {
+    real lo = (k - 1.0) / (K - 1);
+    real hi = (1.0 * k) / (K - 1);
+    if (pi >= lo && pi <= hi) {
+      real w = (pi - lo) * (K - 1);
+      rho_C = (1 - w) * rho_grid[k] + w * rho_grid[k + 1];
+    }
+  }
+  beta = R0 * gamma / rho_C;
+}
+model {
+  pi ~ beta(1, 1);', stan_common_model, '}
+generated quantities {', stan_common_gq, '}
+')
+
+stan_fixed <- paste0(stan_functions,
+'data {', stan_common_data, '
+  matrix[A, A] C_fix;
+  real<lower=0> rho_fix;
+}
+parameters {', stan_common_par, '}
+transformed parameters {', stan_common_tp, '
+  matrix[A, A] C_use = C_fix;
+  real beta = R0 * gamma / rho_fix;
+}
+model {', stan_common_model, '}
+generated quantities {', stan_common_gq, '}
+')
+
+stan_file_mix   <- file.path(PATH_STAN, "barncm_mixture.stan")
+stan_file_fixed <- file.path(PATH_STAN, "barncm_fixed_matrix.stan")
+writeLines(stan_mix, stan_file_mix)
+writeLines(stan_fixed, stan_file_fixed)
+mod_mix   <- rstan::stan_model(file = stan_file_mix)
+mod_fixed <- rstan::stan_model(file = stan_file_fixed)
+```
+
+```{r stan-helpers}
+data_mix <- function(agg, cases = fit_weekly$cases) {
+  list(A = length(agg$pop), T = length(cases), N_a = agg$pop,
+       cases = as.integer(cases), ts = ts_days, t0 = 0,
+       C_prem = agg$C_prem, C_conmat = agg$C_conmat,
+       K = K_RHO_GRID, rho_grid = agg$rho_grid)
+}
+data_fixed <- function(agg, which = c("prem", "conmat"), cases = fit_weekly$cases) {
+  which <- match.arg(which)
+  Cf <- if (which == "prem") agg$C_prem else agg$C_conmat
+  list(A = length(agg$pop), T = length(cases), N_a = agg$pop,
+       cases = as.integer(cases), ts = ts_days, t0 = 0,
+       C_fix = Cf, rho_fix = dominant_eigen(Cf))
+}
+init_base <- function(chain_id = 1) {
+  list(R0 = 2.0 + runif(1, -0.2, 0.2), latent_period = 5.2 + runif(1, -0.3, 0.3),
+       infectious_period = 6.5 + runif(1, -0.5, 0.5), rho = 0.05 + runif(1, -0.02, 0.02),
+       phi_inv = 0.5 + runif(1, -0.1, 0.1), log_I0_frac = -12 + runif(1, -0.5, 0.5))
+}
+init_mix <- function(chain_id = 1) c(init_base(chain_id), list(pi = runif(1, 0.3, 0.7)))
+
+fit_or_load <- function(name, model, data, init, run_flag = TRUE) {
+  fp <- file.path(PATH_INT, paste0(name, ".rds"))
+  if (file.exists(fp)) { message("Loading cached fit: ", name); return(readRDS(fp)) }
+  if (!run_flag) { message("Skipping fit: ", name); return(NULL) }
+  message("Fitting ", name, " (30 to 120 minutes) ...")
+  fit <- rstan::sampling(model, data = data, chains = 4, iter = STAN_ITER,
+                         warmup = STAN_WARMUP, seed = SEED, init = init,
+                         control = list(adapt_delta = 0.9, max_treedepth = 10),
+                         refresh = 200)
+  saveRDS(fit, fp)
+  fit
+}
+
+PARS_MIX   <- c("R0", "latent_period", "infectious_period", "pi", "rho", "phi", "log_I0_frac")
+PARS_FIXED <- setdiff(PARS_MIX, "pi")
+
+draws_from_fit <- function(fit, pars) {
+  arr <- as.array(fit, pars = pars)
+  n_it <- dim(arr)[1]; n_ch <- dim(arr)[2]
+  do.call(rbind, lapply(seq_len(n_ch), function(ch) {
+    m <- matrix(arr[, ch, ], nrow = n_it, dimnames = list(NULL, dimnames(arr)[[3]]))
+    data.frame(m, chain = ch, iter = seq_len(n_it), check.names = FALSE)
+  }))
+}
+sampler_check <- function(stanfit_obj, label, pars) {
+  sp   <- rstan::get_sampler_params(stanfit_obj, inc_warmup = FALSE)
+  divs <- sum(sapply(sp, function(x) sum(x[, "divergent__"])))
+  tdh  <- sum(sapply(sp, function(x) sum(x[, "treedepth__"] >= 10)))
+  mon  <- as.data.frame(rstan::monitor(as.array(stanfit_obj, pars = pars),
+                                       warmup = 0, print = FALSE))
+  tibble::tibble(model = label, divergences = divs, max_treedepth_hit = tdh,
+                 max_Rhat = max(mon$Rhat), min_bulk_ESS = min(mon$Bulk_ESS),
+                 min_tail_ESS = min(mon$Tail_ESS))
+}
+```
+
+## Main fit: mixture model, 4 age groups
+
+```{r main-fit}
+sd_main  <- data_mix(agg4)
+fit_main <- fit_or_load("fit_main_mixture_4group", mod_mix, sd_main, init_mix)
+draws_main <- draws_from_fit(fit_main, PARS_MIX)
+
+post_summary <- as.data.frame(rstan::monitor(as.array(fit_main, pars = PARS_MIX),
+                                             warmup = 0, print = FALSE)) |>
+  tibble::rownames_to_column("parameter") |>
+  dplyr::select(parameter, mean, sd, `2.5%`, `50%`, `97.5%`, Rhat, Bulk_ESS, Tail_ESS)
+save_table(post_summary, "L3_posterior_summary_main")
+print(post_summary)
+
+R0_post_mean <- mean(draws_main$R0)
+qs <- function(x) paste0("[", round(quantile(x, 0.025), 3), ", ", round(quantile(x, 0.975), 3), "]")
+add_key("R0_post_mean", round(R0_post_mean, 4)); add_key("R0_95CrI", qs(draws_main$R0))
+add_key("pi_post_mean", round(mean(draws_main$pi), 4)); add_key("pi_95CrI", qs(draws_main$pi))
+add_key("reporting_post_mean", round(mean(draws_main$rho), 4)); add_key("reporting_95CrI", qs(draws_main$rho))
+add_key("dI_post_mean", round(mean(draws_main$infectious_period), 3))
+```
+
+```{r main-fit-diagnostics, fig.width=12, fig.height=8}
+arr_main <- as.array(fit_main, pars = PARS_MIX)
+dimnames(arr_main)[[3]][dimnames(arr_main)[[3]] == "pi"] <- PI_CHR
+fig_trace <- bayesplot::mcmc_trace(arr_main) + theme_barn(10)
+save_figure(fig_trace, "fig_L3_trace_main", 12, 8)
+
+ppc <- rstan::extract(fit_main, pars = "cases_rep")$cases_rep
+ppc_df <- fit_weekly |>
+  dplyr::mutate(q05 = apply(ppc, 2, quantile, 0.05), q25 = apply(ppc, 2, quantile, 0.25),
+                q50 = apply(ppc, 2, median), q75 = apply(ppc, 2, quantile, 0.75),
+                q95 = apply(ppc, 2, quantile, 0.95))
+save_table(ppc_df, "L3_posterior_predictive_weekly")
+fig_ppc <- ggplot(ppc_df, aes(date)) +
+  geom_ribbon(aes(ymin = q05, ymax = q95), fill = "#4C72B0", alpha = 0.2) +
+  geom_ribbon(aes(ymin = q25, ymax = q75), fill = "#4C72B0", alpha = 0.35) +
+  geom_line(aes(y = q50), color = "#4C72B0", linewidth = 1) +
+  geom_point(aes(y = cases), color = "#C44E52", size = 2) +
+  scale_y_continuous(labels = scales::comma) +
+  labs(title = "Posterior predictive check, weekly reported cases",
+       subtitle = "Points: observed. Line and bands: posterior predictive median, 50% and 90% intervals",
+       x = NULL, y = "Weekly reported cases") +
+  theme_barn(12)
+save_figure(fig_ppc, "fig_L3_posterior_predictive", 10, 5.5)
+print(fig_ppc)
+```
+
+## Prior-to-posterior information gain
+
+```{r info-gain, fig.width=12, fig.height=7}
+tn_spec <- function(m, s, lo, hi) {
+  Z <- pnorm(hi, m, s) - pnorm(lo, m, s)
+  list(d = function(x) ifelse(x >= lo & x <= hi, dnorm(x, m, s) / Z, 0),
+       r = function(n) qnorm(runif(n, pnorm(lo, m, s), pnorm(hi, m, s)), m, s),
+       lo = lo, hi = hi)
+}
+prior_specs <- list(
+  R0 = tn_spec(2.5, 0.6, 1, 5), latent_period = tn_spec(5.2, 1.0, 2, 10),
+  infectious_period = tn_spec(6.5, 1.5, 3, 14),
+  pi = list(d = function(x) dbeta(x, 1, 1), r = function(n) rbeta(n, 1, 1), lo = 0, hi = 1),
+  rho = list(d = function(x) dbeta(x, 2, 8), r = function(n) rbeta(n, 2, 8), lo = 0, hi = 1),
+  phi_inv = list(d = function(x) dexp(x, 1), r = function(n) rexp(n, 1), lo = 0, hi = Inf),
+  log_I0_frac = tn_spec(-12, 1.5, -20, -5))
+draws_main$phi_inv <- 1 / draws_main$phi
+
+to_u <- function(x, lo, hi) {
+  if (is.finite(hi)) {
+    s <- pmin(pmax((x - lo) / (hi - lo), 1e-12), 1 - 1e-12)
+    list(u = qlogis(s), jac = (hi - lo) * s * (1 - s))
+  } else { xx <- pmax(x - lo, 1e-12); list(u = log(xx), jac = xx) }
+}
+info_gain <- function(post, spec, n_prior = 20000) {
+  tp <- to_u(post, spec$lo, spec$hi)
+  dens <- density(tp$u, n = 2048)
+  p_u <- approx(dens$x, dens$y, xout = tp$u, rule = 2)$y
+  q_u <- spec$d(post) * tp$jac
+  kl <- mean(log(pmax(p_u, 1e-300))) - mean(log(pmax(q_u, 1e-300)))
+  set.seed(SEED); pr <- spec$r(n_prior); tq <- to_u(pr, spec$lo, spec$hi)
+  rng <- quantile(c(tp$u, tq$u), c(0.001, 0.999))
+  grid <- seq(rng[1], rng[2], length.out = 2048)
+  pg <- approx(dens$x, dens$y, xout = grid, rule = 2, yleft = 0, yright = 0)$y
+  dq <- density(tq$u, n = 2048, from = rng[1], to = rng[2])
+  tibble::tibble(kl_post_prior = kl, overlap = min(sum(pmin(pg, dq$y)) * diff(grid)[1], 1),
+                 contraction = 1 - var(post) / var(pr))
+}
+info_tab <- purrr::imap_dfr(prior_specs, function(spec, nm)
+  dplyr::mutate(info_gain(draws_main[[nm]], spec), parameter = nm, .before = 1))
+save_table(info_tab, "L3_information_gain")
+print(info_tab)
+ig_pi <- dplyr::filter(info_tab, parameter == "pi")
+add_key("pi_KL", round(ig_pi$kl_post_prior, 4)); add_key("pi_overlap", round(ig_pi$overlap, 4))
+add_key("pi_contraction", round(ig_pi$contraction, 4))
+
+lab_par <- c(R0 = "R0", latent_period = "Latent period (days)",
+             infectious_period = "Infectious period (days)",
+             pi = paste0(PI_CHR, " (matrix weight)"), rho = "Reporting fraction",
+             phi_inv = "1/dispersion", log_I0_frac = "log initial fraction")
+prior_curves <- purrr::imap_dfr(prior_specs, function(spec, nm) {
+  hi <- if (is.finite(spec$hi)) spec$hi else max(qexp(0.995), max(draws_main$phi_inv))
+  x <- seq(spec$lo, hi, length.out = 400)
+  tibble::tibble(parameter = nm, x = x, density = spec$d(x))
+})
+post_long <- draws_main |>
+  dplyr::select(dplyr::all_of(names(prior_specs))) |>
+  tidyr::pivot_longer(dplyr::everything(), names_to = "parameter", values_to = "x")
+fig_pp <- ggplot() +
+  geom_density(data = post_long, aes(x, fill = "Posterior"), alpha = 0.6, color = NA) +
+  geom_line(data = prior_curves, aes(x, density, color = "Prior"), linewidth = 0.9) +
+  facet_wrap(~ parameter, scales = "free", ncol = 4, labeller = labeller(parameter = lab_par)) +
+  scale_fill_manual(values = c(Posterior = "#4C72B0"), name = NULL) +
+  scale_color_manual(values = c(Prior = "#C44E52"), name = NULL) +
+  labs(title = "Prior and posterior distributions", x = NULL, y = "Density") +
+  theme_barn(12) + theme(legend.position = "top")
+save_figure(fig_pp, "fig_L3_prior_posterior", 12, 7)
+print(fig_pp)
+```
+
+## Posterior correlations
+
+```{r posterior-dependence}
+dep_pars <- c("pi", "R0", "rho", "infectious_period", "latent_period", "log_I0_frac")
+cor_p <- cor(draws_main[, dep_pars]); cor_s <- cor(draws_main[, dep_pars], method = "spearman")
+cor_tab <- as.data.frame(as.table(cor_p)) |>
+  dplyr::rename(par1 = Var1, par2 = Var2, pearson = Freq) |>
+  dplyr::left_join(as.data.frame(as.table(cor_s)) |>
+                     dplyr::rename(par1 = Var1, par2 = Var2, spearman = Freq),
+                   by = c("par1", "par2")) |>
+  dplyr::filter(as.character(par1) < as.character(par2))
+save_table(cor_tab, "L3_posterior_correlations")
+for (pp in c("R0", "rho", "infectious_period")) add_key(paste0("corr_pi_", pp), round(cor_p["pi", pp], 3))
+add_key("corr_R0_dI", round(cor_p["R0", "infectious_period"], 3))
+
+arr_dep <- as.array(fit_main, pars = dep_pars)
+pair_labs <- c(pi = PI_CHR, R0 = "R0", rho = "Reporting fraction",
+               infectious_period = "Infectious period", latent_period = "Latent period",
+               log_I0_frac = "log initial fraction")
+dimnames(arr_dep)[[3]] <- unname(pair_labs[dimnames(arr_dep)[[3]]])
+pairs_plot <- bayesplot::mcmc_pairs(arr_dep, off_diag_args = list(size = 0.4, alpha = 0.15))
+# grid.draw() instead of print(): print() opens a new page first, which left a
+# blank first page in the PDF
+cairo_pdf(file.path(PATH_FIG, "fig_L3_pairs_posterior.pdf"), width = 11, height = 11)
+grid::grid.draw(pairs_plot)
+dev.off()
+```
+
+## Identifiability: deterministic comparison and refits to simulated data
+
+```{r seir-simulator}
+seir_rhs <- function(t, y, p) {
+  with(p, {
+    S <- y[1:A]; E <- y[(A + 1):(2 * A)]; I <- y[(2 * A + 1):(3 * A)]
+    lambda <- as.numeric(beta * (C %*% (I / N)))
+    list(c(-S * lambda, S * lambda - sigma * E, sigma * E - gamma * I, gamma * I, sigma * E))
+  })
+}
+seir_weekly_incidence <- function(R0, lp, ip, pi, log_I0_frac, agg) {
+  A <- length(agg$pop); N <- agg$pop
+  C <- pi * agg$C_conmat + (1 - pi) * agg$C_prem
+  beta <- R0 * (1 / ip) / dominant_eigen(C)
+  I0 <- exp(log_I0_frac) * N
+  y0 <- c(N - 2 * I0, I0, I0, rep(0, A), rep(0, A))
+  out <- deSolve::ode(y0, c(0, ts_days), seir_rhs,
+                      list(A = A, C = C, N = N, beta = beta, sigma = 1 / lp, gamma = 1 / ip),
+                      method = "lsoda", rtol = 1e-7, atol = 1e-6)
+  Ccum <- out[, 1 + (4 * A + 1):(5 * A), drop = FALSE]
+  d <- matrix(apply(Ccum, 2, diff), ncol = A); d[d < 0] <- 0
+  rowSums(d)
+}
+par_med <- lapply(draws_main[, PARS_MIX], median)
+```
+
+```{r ident-deterministic, fig.width=10, fig.height=5.5}
+inc0 <- seir_weekly_incidence(par_med$R0, par_med$latent_period, par_med$infectious_period,
+                              0, par_med$log_I0_frac, agg4)
+inc1 <- seir_weekly_incidence(par_med$R0, par_med$latent_period, par_med$infectious_period,
+                              1, par_med$log_I0_frac, agg4)
+mu0 <- par_med$rho * inc0; mu1 <- par_med$rho * inc1
+det_tab <- tibble::tibble(week = seq_len(T_obs), date = fit_weekly$date,
+                          expected_pi0 = mu0, expected_pi1 = mu1,
+                          negbin_sd = sqrt(mu0 + mu0^2 / par_med$phi)) |>
+  dplyr::mutate(diff_over_sd = abs(expected_pi1 - expected_pi0) / negbin_sd)
+save_table(det_tab, "L3_identifiability_deterministic")
+add_key("max_diff_over_negbin_sd", round(max(det_tab$diff_over_sd), 4))
+
+fig_det <- det_tab |>
+  tidyr::pivot_longer(c(expected_pi0, expected_pi1), names_to = "m", values_to = "mu") |>
+  dplyr::mutate(m = ifelse(m == "expected_pi0", paste0(PI_CHR, " = 0 (Prem)"),
+                           paste0(PI_CHR, " = 1 (conmat)"))) |>
+  ggplot(aes(date, mu, color = m, linetype = m)) +
+  geom_line(linewidth = 1.1) +
+  geom_point(data = fit_weekly, aes(date, cases), inherit.aes = FALSE, color = "grey40") +
+  scale_y_continuous(labels = scales::comma) +
+  scale_color_manual(values = c("#377EB8", "#E41A1C"), name = NULL) +
+  scale_linetype_manual(values = c("solid", "dashed"), name = NULL) +
+  labs(title = "Expected reported cases under each matrix, other parameters fixed",
+       subtitle = paste0("Largest gap = ", round(max(det_tab$diff_over_sd), 2),
+                         " negative-binomial SDs. Grey: observed."),
+       x = NULL, y = "Weekly reported cases") +
+  theme_barn(12) + theme(legend.position = "top")
+save_figure(fig_det, "fig_L3_identifiability_deterministic", 10, 5.5)
+```
+
+```{r ident-refits, fig.width=9, fig.height=5}
+ident_res <- list(); ident_draws <- list()
+for (pt in c(0, 1)) {
+  inc <- seir_weekly_incidence(par_med$R0, par_med$latent_period, par_med$infectious_period,
+                               pt, par_med$log_I0_frac, agg4)
+  set.seed(SEED + 100 * (pt + 1))
+  cases_sim <- rnbinom(length(inc), size = par_med$phi, mu = par_med$rho * inc + 1e-6)
+  f <- fit_or_load(paste0("fit_ident_pi", pt), mod_mix, data_mix(agg4, cases_sim),
+                   init_mix, RUN_IDENT_SIM)
+  if (is.null(f)) next
+  d <- draws_from_fit(f, PARS_MIX); ig <- info_gain(d$pi, prior_specs$pi)
+  ident_res[[length(ident_res) + 1]] <- tibble::tibble(
+    pi_true = pt, pi_mean = mean(d$pi), pi_q025 = quantile(d$pi, 0.025),
+    pi_q975 = quantile(d$pi, 0.975), R0_mean = mean(d$R0), R0_true = par_med$R0,
+    kl_pi = ig$kl_post_prior, contraction_pi = ig$contraction)
+  ident_draws[[length(ident_draws) + 1]] <- tibble::tibble(pi = d$pi, pi_true = pt)
+}
+if (length(ident_res)) {
+  ident_tab <- dplyr::bind_rows(ident_res)
+  save_table(ident_tab, "L3_identifiability_refits"); print(ident_tab)
+  fig_ident <- dplyr::bind_rows(ident_draws) |>
+    dplyr::mutate(truth = paste0("Data simulated with ", PI_CHR, " = ", pi_true)) |>
+    ggplot(aes(pi)) +
+    geom_histogram(aes(y = after_stat(density)), bins = 30, fill = "#4C72B0", color = "white") +
+    geom_vline(aes(xintercept = pi_true), color = "#C44E52", linewidth = 1) +
+    geom_hline(yintercept = 1, linetype = "dashed") +
+    facet_wrap(~ truth) +
+    labs(title = paste0("Recovered posterior of ", PI_CHR, " from simulated data"),
+         subtitle = "Red: true value. Dashed: Beta(1,1) prior.", x = PI_CHR, y = "Density") +
+    theme_barn(12)
+  save_figure(fig_ident, "fig_L3_identifiability_refits", 9, 5)
+  print(fig_ident)
+}
+```
+
+## Fixed-matrix fits, PSIS-LOO and bridge-sampling Bayes factors
+
+```{r fixed-fits}
+sd_pi0 <- data_fixed(agg4, "prem"); sd_pi1 <- data_fixed(agg4, "conmat")
+fit_pi0 <- fit_or_load("fit_fixed_prem_4group", mod_fixed, sd_pi0, init_base, RUN_FIXED_PI_FITS)
+fit_pi1 <- fit_or_load("fit_fixed_conmat_4group", mod_fixed, sd_pi1, init_base, RUN_FIXED_PI_FITS)
+d0 <- if (!is.null(fit_pi0)) { d <- draws_from_fit(fit_pi0, PARS_FIXED); d$pi <- 0; d } else NULL
+d1 <- if (!is.null(fit_pi1)) { d <- draws_from_fit(fit_pi1, PARS_FIXED); d$pi <- 1; d } else NULL
+```
+
+```{r loo}
+loo_of <- function(fit) {
+  ll <- loo::extract_log_lik(fit, "log_lik", merge_chains = FALSE)
+  loo::loo(ll, r_eff = loo::relative_eff(exp(ll)))
+}
+loo_list <- list(mixture = loo_of(fit_main))
+if (!is.null(fit_pi0)) loo_list$prem_only <- loo_of(fit_pi0)
+if (!is.null(fit_pi1)) loo_list$conmat_only <- loo_of(fit_pi1)
+loo_tab <- purrr::imap_dfr(loo_list, function(lo, nm) tibble::tibble(
+  model = nm, elpd_loo = lo$estimates["elpd_loo", "Estimate"],
+  se = lo$estimates["elpd_loo", "SE"], p_loo = lo$estimates["p_loo", "Estimate"],
+  n_pareto_k_above_0.7 = sum(loo::pareto_k_values(lo) > 0.7)))
+save_table(loo_tab, "L3_loo_estimates"); print(loo_tab)
+
+W_PSEUDO <- NULL
+if (length(loo_list) == 3) {
+  cmp <- as.data.frame(loo::loo_compare(loo_list))
+  # loo >= 2.10 returns a "model" column; older versions use row names
+  if (!"model" %in% names(cmp)) cmp <- tibble::rownames_to_column(cmp, "model")
+  cmp <- cmp |> dplyr::mutate(diff_over_se = ifelse(se_diff > 0, elpd_diff / se_diff, NA))
+  save_table(cmp, "L3_loo_compare")
+  pair <- loo_list[c("prem_only", "conmat_only")]
+  # Seeded Bayesian bootstrap (1e5 draws) for reproducible pseudo-BMA+ weights;
+  # PBMA_SD_1000 = Monte Carlo SD of the default 1000 draws (tolerance in V30)
+  set.seed(SEED)
+  PBMA_SD_1000 <- sd(replicate(200, as.numeric(loo::loo_model_weights(pair, method = "pseudobma"))[2]))
+  set.seed(SEED)
+  w_tab <- tibble::tibble(
+    model = c("prem_only", "conmat_only"),
+    pseudo_bma_plus = as.numeric(loo::loo_model_weights(pair, method = "pseudobma", BB_n = 1e5)),
+    stacking = as.numeric(loo::loo_model_weights(pair, method = "stacking")))
+  save_table(w_tab, "L3_discrete_model_weights"); print(w_tab)
+  W_PSEUDO <- setNames(w_tab$pseudo_bma_plus, w_tab$model)
+  add_key("pseudoBMA_weight_conmat", round(W_PSEUDO[["conmat_only"]], 4))
+  add_key("R2_pseudoBMA_MC_sd_default_draws", signif(PBMA_SD_1000, 3))
+}
+```
+
+```{r bridge-sampling}
+W_BF <- NULL
+fp_bs <- file.path(PATH_INT, "bridge_sampling.rds")
+if (file.exists(fp_bs)) {
+  bs_list <- readRDS(fp_bs)
+} else if (RUN_BRIDGE) {
+  med_init <- function(dr, with_pi) {
+    x <- list(R0 = median(dr$R0), latent_period = median(dr$latent_period),
+              infectious_period = median(dr$infectious_period), rho = median(dr$rho),
+              phi_inv = median(1 / dr$phi), log_I0_frac = median(dr$log_I0_frac))
+    if (with_pi) x$pi <- 0.5
+    function(chain_id = 1) x
+  }
+  run_bs <- function(label, fit, model, data, init) {
+    if (is.null(fit)) return(NULL)
+    message("Bridge sampling: ", label)
+    tryCatch({
+      dummy <- suppressWarnings(rstan::sampling(model, data = data, chains = 1, iter = 2,
+                                                warmup = 1, refresh = 0, init = init,
+                                                seed = SEED))
+      bridgesampling::bridge_sampler(samples = fit, stanfit_model = dummy,
+                                     method = "normal", silent = TRUE, cores = 1)
+    }, error = function(e) { message("  failed: ", e$message); NULL })
+  }
+  bs_list <- list(
+    prem_only   = run_bs("Prem only", fit_pi0, mod_fixed, sd_pi0, med_init(d0, FALSE)),
+    conmat_only = run_bs("conmat only", fit_pi1, mod_fixed, sd_pi1, med_init(d1, FALSE)),
+    mixture     = run_bs("mixture", fit_main, mod_mix, sd_main, med_init(draws_main, TRUE)))
+  saveRDS(bs_list, fp_bs)
+} else bs_list <- list()
+
+bs_list <- bs_list[!sapply(bs_list, is.null)]
+if (length(bs_list)) {
+  bf_tab <- purrr::imap_dfr(bs_list, function(b, nm) {
+    em <- tryCatch(bridgesampling::error_measures(b)$percentage, error = function(e) NA_character_)
+    tibble::tibble(model = nm, log_marginal_likelihood = b$logml, approx_error = em)
+  })
+  lml <- setNames(bf_tab$log_marginal_likelihood, bf_tab$model)
+  bf_tab$post_prob_equal_prior <- exp(lml - max(lml)) / sum(exp(lml - max(lml)))
+  save_table(bf_tab, "L3_bridge_sampling"); print(bf_tab)
+  if (all(c("prem_only", "conmat_only") %in% names(lml))) {
+    lbf <- lml[["conmat_only"]] - lml[["prem_only"]]
+    add_key("log_BF_conmat_vs_prem", round(lbf, 3)); add_key("BF_conmat_vs_prem", round(exp(lbf), 3))
+    w <- exp(lml[c("prem_only", "conmat_only")] - max(lml[c("prem_only", "conmat_only")]))
+    W_BF <- w / sum(w)
+    add_key("BF_weight_conmat", round(W_BF[["conmat_only"]], 4))
+  }
+}
+```
+
+## 8-group fit
+
+```{r agg8-fit, fig.width=11, fig.height=5}
+fit_agg8 <- fit_or_load("fit_main_mixture_8group", mod_mix, data_mix(agg8), init_mix, RUN_AGG8_FIT)
+draws_agg8 <- NULL
+if (!is.null(fit_agg8)) {
+  draws_agg8 <- draws_from_fit(fit_agg8, PARS_MIX)
+  agg_tab <- purrr::imap_dfr(list(`4` = draws_main, `8` = draws_agg8), function(d, g) tibble::tibble(
+    groups = as.integer(g), pi_mean = mean(d$pi), pi_q025 = quantile(d$pi, 0.025),
+    pi_q975 = quantile(d$pi, 0.975), pi_kl = info_gain(d$pi, prior_specs$pi)$kl_post_prior,
+    R0_mean = mean(d$R0), R0_q025 = quantile(d$R0, 0.025), R0_q975 = quantile(d$R0, 0.975),
+    reporting_mean = mean(d$rho)))
+  save_table(agg_tab, "L3_aggregation_4_vs_8"); print(agg_tab)
+  add_key("pi_mean_8group", round(agg_tab$pi_mean[2], 4))
+  add_key("R0_mean_8group", round(agg_tab$R0_mean[2], 4))
+  fig_agg <- dplyr::bind_rows(
+    draws_main |> dplyr::transmute(pi, R0, fit = "4 age groups"),
+    draws_agg8 |> dplyr::transmute(pi, R0, fit = "8 age groups")) |>
+    tidyr::pivot_longer(c(pi, R0), names_to = "parameter") |>
+    dplyr::mutate(parameter = dplyr::recode(parameter, pi = PI_CHR)) |>
+    ggplot(aes(value, fill = fit)) +
+    geom_density(alpha = 0.5, color = NA) +
+    facet_wrap(~ parameter, scales = "free") +
+    scale_fill_manual(values = c("#4C72B0", "#DD8452"), name = NULL) +
+    labs(title = "Posterior under 4-group and 8-group aggregation", x = NULL, y = "Density") +
+    theme_barn(12) + theme(legend.position = "top")
+  save_figure(fig_agg, "fig_L3_aggregation_4_vs_8", 11, 5)
+}
+sampler_tab <- dplyr::bind_rows(
+  sampler_check(fit_main, "mixture, 4 groups", PARS_MIX),
+  if (!is.null(fit_pi0)) sampler_check(fit_pi0, "Prem only", PARS_FIXED),
+  if (!is.null(fit_pi1)) sampler_check(fit_pi1, "conmat only", PARS_FIXED),
+  if (!is.null(fit_agg8)) sampler_check(fit_agg8, "mixture, 8 groups", PARS_MIX))
+save_table(sampler_tab, "L3_sampler_diagnostics"); print(sampler_tab)
+```
+
+## External consistency: case growth versus stringency index
+
+```{r external-consistency, fig.width=11, fig.height=8}
+if (length(policy_cols)) {
+  wk_policy <- fit_window |>
+    dplyr::mutate(week = as.integer(floor(as.numeric(date - min(date)) / 7))) |>
+    dplyr::select(date, week) |>
+    dplyr::left_join(idn_policy, by = "date") |>
+    dplyr::group_by(week) |>
+    dplyr::summarise(dplyr::across(dplyr::any_of(policy_cols), ~ mean(.x, na.rm = TRUE)),
+                     .groups = "drop")
+  ext <- fit_weekly |>
+    dplyr::left_join(wk_policy, by = "week") |>
+    dplyr::mutate(ppc_median = ppc_df$q50, growth = c(NA, diff(log(cases + 1))))
+  save_table(ext, "L3_external_consistency_weekly")
+  if ("stringency_index" %in% names(ext)) {
+    cor_rows <- purrr::map_dfr(0:2, function(L) {
+      s <- dplyr::lag(ext$stringency_index, L); ok <- !is.na(s) & !is.na(ext$growth)
+      ct <- suppressWarnings(cor.test(s[ok], ext$growth[ok], method = "spearman"))
+      tibble::tibble(lag_weeks = L, spearman_rho = unname(ct$estimate),
+                     p_value = ct$p.value, n = sum(ok))
+    })
+    save_table(cor_rows, "L3_growth_vs_stringency"); print(cor_rows)
+  }
+  pA <- ggplot(ext, aes(date)) + geom_point(aes(y = cases), color = "#C44E52") +
+    geom_line(aes(y = ppc_median)) + scale_y_continuous(labels = scales::comma) +
+    labs(title = "Observed weekly cases and posterior predictive median", x = NULL,
+         y = "Weekly cases") + theme_barn(12)
+  pB <- ext |> dplyr::select(date, dplyr::any_of(policy_cols)) |>
+    tidyr::pivot_longer(-date, names_to = "index", values_to = "value") |>
+    ggplot(aes(date, value, color = index)) + geom_line(linewidth = 1) +
+    facet_wrap(~ index, scales = "free_y", ncol = 2) +
+    labs(title = "Policy indices (OxCGRT via COVID-19 Data Hub)", x = NULL, y = NULL) +
+    theme_barn(11) + theme(legend.position = "none")
+  save_figure(pA / pB + patchwork::plot_layout(heights = c(1, 1.4)),
+              "fig_L3_external_consistency", 11, 8)
+}
+```
+
+# Layer 2: variance decomposition of epidemic outcomes
+
+## ODE model and outcome-horizon diagnostic
+
+```{r ode-functions}
+sir_age_rhs <- function(t, y, parms) {
+  with(parms, {
+    S <- y[1:N]; I <- y[(N + 1):(2 * N)]
+    lambda <- as.numeric(beta * (C %*% (I / N_a)))
+    list(c(-S * lambda, S * lambda - gamma * I, gamma * I))
+  })
+}
+run_sir_ode <- function(C, beta, infectious_period, pop = pop_vec, seed_frac = 1e-5,
+                        t_end = T_END_ODE) {
+  I0 <- seed_frac * pop
+  deSolve::ode(y = c(pop - I0, I0, rep(0, length(pop))), times = 0:t_end,
+               func = sir_age_rhs, method = "lsoda",
+               parms = list(N = length(pop), C = C, beta = beta,
+                            gamma = 1 / infectious_period, N_a = pop))
+}
+ode_summary <- function(out, pop = pop_vec, horizon = T_HORIZON) {
+  out <- matrix(as.numeric(unclass(out)), nrow = nrow(out))
+  A <- length(pop); tt <- out[, 1]
+  S <- out[, 1 + seq_len(A), drop = FALSE]; I <- out[, 1 + A + seq_len(A), drop = FALSE]
+  rh <- which.min(abs(tt - horizon)); re <- nrow(out)
+  res <- c(tt[which.max(rowSums(I))], 1 - sum(S[rh, ]) / sum(pop),
+           1 - sum(S[re, ]) / sum(pop))
+  names(res) <- c("peak_day", "attack_horizon", "attack_end")
+  res
+}
+```
+
+```{r horizon-diagnostic, fig.width=10, fig.height=5.5}
+C_mid <- 0.5 * C_prem + 0.5 * C_conmat
+fs_mid <- { z <- final_size_age(R0_post_mean * C_mid / dominant_eigen(C_mid), R0_post_mean)
+            sum(z * pop_vec) / sum(pop_vec) }
+hz_rows <- list(); hz_tab <- list()
+for (ip in c(4, 6.5, 10)) {
+  out <- run_sir_ode(C_mid, R0_post_mean / ip / dominant_eigen(C_mid), ip)
+  hz_rows[[length(hz_rows) + 1]] <- tibble::tibble(
+    day = out[, 1], attack = 1 - rowSums(out[, 1 + seq_len(N_AGE)]) / sum(pop_vec),
+    infectious_period = paste0("d_I = ", ip, " days"))
+  s <- ode_summary(out)
+  hz_tab[[length(hz_tab) + 1]] <- tibble::tibble(
+    infectious_period = ip, attack_by_day_365 = s[["attack_horizon"]],
+    attack_by_day_1095 = s[["attack_end"]], peak_day = s[["peak_day"]],
+    analytic_final_size = fs_mid)
+}
+hz_tab <- dplyr::bind_rows(hz_tab); save_table(hz_tab, "L2_horizon_diagnostic"); print(hz_tab)
+add_key("final_size_complete_R0mean_pi0.5", round(fs_mid, 4))
+fig_hz <- ggplot(dplyr::bind_rows(hz_rows), aes(day, attack, color = infectious_period)) +
+  geom_line(linewidth = 1) + geom_hline(yintercept = fs_mid, linetype = "dashed") +
+  geom_vline(xintercept = T_HORIZON, linetype = "dotted") +
+  scale_color_viridis_d(end = 0.85, name = NULL) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(title = "Cumulative attack rate at the same R0 with different infectious periods",
+       subtitle = "Dashed: complete final size (analytic). Dotted: day 365.",
+       x = "Day", y = "Cumulative attack rate") +
+  theme_barn(12) + theme(legend.position = "top")
+save_figure(fig_hz, "fig_L2_horizon_diagnostic", 10, 5.5)
+```
+
+## Sobol sweeps: global, fixed R0, posterior-integrated
+
+```{r sobol-run}
+eval_inputs <- function(pi_v, R0_v, ip_v, label) {
+  out <- matrix(NA_real_, length(pi_v), 4,
+                dimnames = list(NULL, c("final_size", "youth_final", "attack_365", "peak_day")))
+  for (i in seq_along(pi_v)) {
+    C <- pi_v[i] * C_conmat + (1 - pi_v[i]) * C_prem; rC <- dominant_eigen(C)
+    z <- final_size_age(R0_v[i] * C / rC, R0_v[i])
+    s <- ode_summary(run_sir_ode(C, R0_v[i] / ip_v[i] / rC, ip_v[i]))
+    out[i, ] <- c(sum(z * pop_vec) / sum(pop_vec), group_rate(z, pop_vec, IDX_YOUTH),
+                  s[["attack_horizon"]], s[["peak_day"]])
+    if (i %% 1000 == 0) message("  ", label, ": ", i, " / ", length(pi_v))
+  }
+  out
+}
+set.seed(SEED)
+X1 <- matrix(runif(N_SOBOL * 3), N_SOBOL, 3); X2 <- matrix(runif(N_SOBOL * 3), N_SOBOL, 3)
+design <- sensitivity::sobolSalt(model = NULL, X1 = X1, X2 = X2, nboot = 200)$X
+qpost <- function(u, x) as.numeric(quantile(x, probs = u, type = 7))
+sweeps <- list(
+  global    = list(pi = design[, 1], R0 = 1.2 + design[, 2] * 1.8, ip = 4 + design[, 3] * 6),
+  fixedR0   = list(pi = design[, 1], R0 = rep(R0_post_mean, nrow(design)), ip = 4 + design[, 3] * 6),
+  posterior = list(pi = qpost(design[, 1], draws_main$pi), R0 = qpost(design[, 2], draws_main$R0),
+                   ip = qpost(design[, 3], draws_main$infectious_period)))
+sobol_y <- list()
+for (nm in names(sweeps)) {
+  fp <- file.path(PATH_INT, paste0("sobol_", nm, ".rds"))
+  if (file.exists(fp)) sobol_y[[nm]] <- readRDS(fp)
+  else if (RUN_SOBOL) {
+    sw <- sweeps[[nm]]; sobol_y[[nm]] <- eval_inputs(sw$pi, sw$R0, sw$ip, nm); saveRDS(sobol_y[[nm]], fp)
+  }
+}
+```
+
+```{r sobol-indices, fig.width=13, fig.height=9}
+sweep_labels <- c(global = "Global prior ranges", fixedR0 = "R0 fixed at posterior mean",
+                  posterior = "Posterior-integrated")
+in_keys <- c("pi", "R0", "dI")
+lab_in  <- c(pi = paste0(PI_CHR, " (matrix weight)"), R0 = "R0", dI = "Infectious period")
+lab_out <- c(final_size = "Final size (complete epidemic)", youth_final = "Final size, ages 5-19",
+             attack_365 = "Attack rate by day 365", peak_day = "Peak day")
+clip01 <- function(x) pmin(pmax(x, 0), 1)
+sobol_tab <- purrr::map_dfr(names(sobol_y), function(nm) {
+  y <- sobol_y[[nm]]
+  purrr::map_dfr(colnames(y), function(on) {
+    yy <- y[, on]
+    if (sd(yy) < 1e-12) return(tibble::tibble(sweep = sweep_labels[[nm]], output = on, input_key = in_keys,
+                                              S_first = 0, S_total = 0, S_total_lo = 0, S_total_hi = 0))
+    s <- sensitivity::tell(sensitivity::sobolSalt(model = NULL, X1 = X1, X2 = X2, nboot = 200), yy)
+    tibble::tibble(sweep = sweep_labels[[nm]], output = on, input_key = in_keys,
+                   S_first = s$S[, "original"], S_total = s$T[, "original"],
+                   S_total_lo = s$T[, "min. c.i."], S_total_hi = s$T[, "max. c.i."])
+  })
+}) |>
+  dplyr::mutate(
+    raw_S_total = S_total,
+    structural_zero = (output %in% c("final_size", "youth_final") & input_key == "dI") |
+                      (grepl("fixed", sweep) & input_key == "R0"),
+    exact_one = grepl("fixed", sweep) & output %in% c("final_size", "youth_final") & input_key == "pi",
+    dplyr::across(c(S_first, S_total, S_total_lo, S_total_hi), clip01),
+    dplyr::across(c(S_first, S_total, S_total_lo, S_total_hi),
+                  ~ dplyr::case_when(structural_zero ~ 0, exact_one ~ 1, TRUE ~ .x)),
+    note = dplyr::case_when(structural_zero ~ "structural zero",
+                            exact_one ~ "exact: only varying input", TRUE ~ ""),
+    input = lab_in[input_key])
+save_table(sobol_tab, "L2_sobol_three_sweeps")
+spread_tab <- purrr::map_dfr(names(sobol_y), function(nm) {
+  y <- sobol_y[[nm]]
+  tibble::tibble(sweep = sweep_labels[[nm]], output = colnames(y), mean = colMeans(y),
+                 sd = apply(y, 2, sd), q05 = apply(y, 2, quantile, 0.05),
+                 q95 = apply(y, 2, quantile, 0.95))
+})
+save_table(spread_tab, "L2_sobol_output_spread")
+getST <- function(sw, out, inp) sobol_tab$S_total[sobol_tab$sweep == sweep_labels[[sw]] &
+                                                  sobol_tab$output == out & sobol_tab$input_key == inp]
+add_key("ST_pi_finalsize_posterior", round(getST("posterior", "final_size", "pi"), 4))
+add_key("ST_R0_finalsize_posterior", round(getST("posterior", "final_size", "R0"), 4))
+add_key("ST_pi_attack365_posterior", round(getST("posterior", "attack_365", "pi"), 4))
+add_key("ST_pi_finalsize_global", round(getST("global", "final_size", "pi"), 4))
+
+fig_sobol <- sobol_tab |>
+  dplyr::mutate(input = factor(input, levels = lab_in), output = factor(lab_out[output], levels = lab_out),
+                sweep = factor(sweep, levels = sweep_labels)) |>
+  ggplot(aes(input, S_total, fill = sweep)) +
+  geom_col(position = position_dodge(0.85), width = 0.8) +
+  geom_errorbar(aes(ymin = S_total_lo, ymax = S_total_hi), position = position_dodge(0.85),
+                width = 0.25, color = "grey30") +
+  facet_wrap(~ output, ncol = 2) +
+  scale_fill_manual(values = c("#4C72B0", "#C44E52", "#55A868"), name = NULL) +
+  scale_y_continuous(limits = c(0, 1)) +
+  labs(title = "Total-effect Sobol indices under three sweeps", x = NULL, y = "Total-effect index") +
+  theme_barn(12) + theme(legend.position = "top")
+save_figure(fig_sobol, "fig_L2_sobol_three_sweeps", 13, 9)
+print(fig_sobol)
+```
+
+## Grid decomposition of the complete final size
+
+```{r grid-decomposition}
+u <- (seq_len(N_GRID_DECOMP) - 0.5) / N_GRID_DECOMP
+pi_q <- quantile(draws_main$pi, u, names = FALSE); R0_q <- quantile(draws_main$R0, u, names = FALSE)
+FS <- YF <- matrix(NA_real_, N_GRID_DECOMP, N_GRID_DECOMP)
+for (i in seq_len(N_GRID_DECOMP)) {
+  C <- pi_q[i] * C_conmat + (1 - pi_q[i]) * C_prem; Cn <- C / dominant_eigen(C)
+  for (j in seq_len(N_GRID_DECOMP)) {
+    z <- final_size_age(R0_q[j] * Cn, R0_q[j])
+    FS[i, j] <- sum(z * pop_vec) / sum(pop_vec); YF[i, j] <- group_rate(z, pop_vec, IDX_YOUTH)
+  }
+}
+decomp <- function(M) {
+  m <- mean(M); V <- mean((M - m)^2)
+  Vp <- mean((rowMeans(M) - m)^2); Vr <- mean((colMeans(M) - m)^2)
+  c(S_first_pi = Vp / V, S_first_R0 = Vr / V, interaction = 1 - (Vp + Vr) / V,
+    S_total_pi = 1 - Vr / V, S_total_R0 = 1 - Vp / V)
+}
+grid_tab <- tibble::tibble(output = c("final_size", "youth_final"),
+                           dplyr::bind_rows(decomp(FS), decomp(YF)))
+save_table(grid_tab, "L2_exact_grid_decomposition"); print(grid_tab)
+add_key("grid_ST_pi_final_size", round(grid_tab$S_total_pi[1], 4))
+add_key("grid_ST_R0_final_size", round(grid_tab$S_total_R0[1], 4))
+add_key("grid_ST_pi_youth", round(grid_tab$S_total_pi[2], 4))
+
+joint_fs <- vapply(seq_len(nrow(draws_main)), function(k) {
+  C <- draws_main$pi[k] * C_conmat + (1 - draws_main$pi[k]) * C_prem
+  z <- final_size_age(draws_main$R0[k] * C / dominant_eigen(C), draws_main$R0[k])
+  sum(z * pop_vec) / sum(pop_vec)
+}, numeric(1))
+dd <- data.frame(fs = joint_fs, R0 = draws_main$R0, pi = draws_main$pi, dI = draws_main$infectious_period)
+sse_f <- sum(resid(lm(fs ~ poly(R0, 3) + poly(pi, 2) + dI, dd))^2)
+sse_r <- sum(resid(lm(fs ~ poly(R0, 3) + poly(pi, 2), dd))^2)
+add_key("partial_R2_dI_given_R0_pi", signif((sse_r - sse_f) / sse_r, 3))
+add_key("final_size_no_intervention_mean", round(mean(joint_fs), 4))
+add_key("final_size_no_intervention_95", qs(joint_fs))
+```
+
+# Layer 4: intervention portfolios (baseline B0)
+
+## Portfolio definitions
+
+```{r portfolios}
+portfolios <- tibble::tribble(
+  ~portfolio_id, ~portfolio_name,               ~home, ~school, ~work, ~other, ~cost_index,
+  "P0", "No intervention",                       1.00,    1.00,  1.00,   1.00,   0.00,
+  "P1", "School closure",                        1.00,    0.10,  1.00,   1.00,   0.30,
+  "P2", "Workplace distancing (50%)",            1.00,    1.00,  0.50,   1.00,   0.35,
+  "P3", "Mass gathering restriction",            1.00,    1.00,  1.00,   0.50,   0.20,
+  "P4", "School and workplace",                  1.00,    0.10,  0.50,   1.00,   0.55,
+  "P5", "School and other",                      1.00,    0.10,  1.00,   0.50,   0.45,
+  "P6", "Comprehensive mild (all 70%)",          1.00,    0.70,  0.70,   0.70,   0.40,
+  "P7", "Comprehensive strict",                  1.00,    0.00,  0.50,   0.50,   0.70,
+  "P8", "Lockdown-lite (all 30%)",               1.05,    0.30,  0.30,   0.30,   0.85)
+PIDS <- portfolios$portfolio_id; COSTS <- portfolios$cost_index; NP <- nrow(portfolios)
+M_LIST <- lapply(seq_len(NP), function(p) unlist(portfolios[p, SETTINGS]))
+save_table(portfolios, "L4_portfolios")
+
+mix_settings <- function(pi, Sc) setNames(lapply(SETTINGS, function(s)
+  pi * Sc[[s]] + (1 - pi) * S_prem[[s]]), SETTINGS)
+apply_m <- function(MS, m) m[["home"]] * MS$home + m[["work"]] * MS$work +
+  m[["school"]] * MS$school + m[["other"]] * MS$other
+adjust_m <- function(m, cf) {      # compliance: share of each nominal reduction achieved
+  for (s in c("work", "school", "other")) if (m[[s]] < 1) m[[s]] <- 1 - cf[[s]] * (1 - m[[s]])
+  m
+}
+rec_from_pr <- function(pr, thr = ELIM_THRESHOLD) {
+  if (!is.null(names(pr))) pr <- pr[PIDS]
+  idx <- which(pr >= thr)
+  if (length(idx)) PIDS[idx][which.min(COSTS[idx])] else "none"
+}
+sub_draws <- function(dr, n = N_DRAWS, seed = SEED) {
+  if (is.null(dr) || nrow(dr) <= n) return(dr)
+  set.seed(seed); dr[sample.int(nrow(dr), n), ]
+}
+```
+
+## Base case: Re, final size and tiers for every posterior draw
+
+```{r npi-base}
+eval_full <- function(dr, Sc) {
+  out <- vector("list", nrow(dr))
+  for (k in seq_len(nrow(dr))) {
+    MS <- mix_settings(dr$pi[k], Sc); rb <- dominant_eigen(Reduce(`+`, MS))
+    rows <- t(vapply(seq_len(NP), function(p) {
+      Km <- dr$R0[k] * apply_m(MS, M_LIST[[p]]) / rb
+      re <- dominant_eigen(Km); z <- final_size_age(Km, re)
+      c(re, sum(z * pop_vec) / sum(pop_vec), group_rate(z, pop_vec, IDX_YOUTH),
+        group_rate(z, pop_vec, IDX_OLDER))
+    }, numeric(4)))
+    out[[k]] <- data.frame(draw = k, pi = dr$pi[k], R0 = dr$R0[k], portfolio_id = PIDS,
+                           Re = rows[, 1], final_size = rows[, 2], youth_final = rows[, 3],
+                           older_final = rows[, 4])
+    if (k %% 1000 == 0) message("  draws: ", k, " / ", nrow(dr))
+  }
+  dplyr::bind_rows(out)
+}
+summarise_npi <- function(res, costs = COSTS, thr = ELIM_THRESHOLD) {
+  res |>
+    dplyr::group_by(portfolio_id) |>
+    dplyr::summarise(mean_Re = mean(Re), Re_q05 = quantile(Re, 0.05), Re_q95 = quantile(Re, 0.95),
+                     pr_elim = mean(Re < 1), mean_final = mean(final_size),
+                     final_q95 = quantile(final_size, 0.95), mean_youth = mean(youth_final),
+                     mean_older = mean(older_final), Re_reduction_pct = 100 * (1 - mean(Re / R0)),
+                     .groups = "drop") |>
+    dplyr::left_join(tibble::tibble(portfolio_id = PIDS, portfolio_name = portfolios$portfolio_name,
+                                    cost_index = costs), by = "portfolio_id") |>
+    dplyr::mutate(tier = dplyr::case_when(pr_elim >= thr ~ "Elimination",
+                                          pr_elim <= 1 - thr ~ "Mitigation",
+                                          TRUE ~ "Boundary")) |>
+    dplyr::arrange(match(portfolio_id, PIDS))
+}
+pareto_ids <- function(summ) {
+  non <- dplyr::filter(summ, tier != "Elimination")
+  if (nrow(non) <= 1) return(non$portfolio_id)
+  non$portfolio_id[!emoa::is_dominated(t(as.matrix(non[, c("mean_final", "mean_youth", "cost_index")])))]
+}
+
+dr_base <- sub_draws(draws_main)
+fp_base <- file.path(PATH_INT, "npi_base_draws.rds")
+res_base <- if (file.exists(fp_base)) readRDS(fp_base) else { r <- eval_full(dr_base, S_conmat); saveRDS(r, fp_base); r }
+summ_base <- summarise_npi(res_base)
+rec_elim <- rec_from_pr(setNames(summ_base$pr_elim, summ_base$portfolio_id))
+par_set  <- pareto_ids(summ_base)
+for (pid in PIDS) {
+  add_key(paste0("PrElim_", pid), round(summ_base$pr_elim[summ_base$portfolio_id == pid], 4))
+  add_key(paste0("FinalSize_", pid), round(summ_base$mean_final[summ_base$portfolio_id == pid], 4))
+}
+add_key("base_min_cost_elimination", rec_elim)
+add_key("base_mitigation_pareto", paste(par_set, collapse = ", "))
+add_key("base_boundary", paste(summ_base$portfolio_id[summ_base$tier == "Boundary"], collapse = ", "))
+print(summ_base)
+```
+
+## Day-365 attack rate and peak day (ODE subset)
+
+```{r npi-horizon}
+fp_ode <- file.path(PATH_INT, "npi_ode_outcomes.rds")
+if (file.exists(fp_ode)) ode_res <- readRDS(fp_ode) else {
+  set.seed(SEED); dr_ode <- draws_main[sample.int(nrow(draws_main), N_ODE_SUB), ]
+  rows <- list()
+  for (k in seq_len(nrow(dr_ode))) {
+    MS <- mix_settings(dr_ode$pi[k], S_conmat)
+    beta <- dr_ode$R0[k] / dr_ode$infectious_period[k] / dominant_eigen(Reduce(`+`, MS))
+    for (p in seq_len(NP)) rows[[length(rows) + 1]] <- c(k, p, ode_summary(
+      run_sir_ode(apply_m(MS, M_LIST[[p]]), beta, dr_ode$infectious_period[k])))
+    if (k %% 50 == 0) message("  ODE draws: ", k, " / ", nrow(dr_ode))
+  }
+  ode_res <- as.data.frame(do.call(rbind, rows)); names(ode_res)[1:2] <- c("draw", "p")
+  ode_res$portfolio_id <- PIDS[ode_res$p]; saveRDS(ode_res, fp_ode)
+}
+ode_summ <- ode_res |> dplyr::group_by(portfolio_id) |>
+  dplyr::summarise(mean_attack_365 = mean(attack_horizon), mean_attack_1095 = mean(attack_end),
+                   median_peak_day = median(peak_day), .groups = "drop")
+table5 <- summ_base |> dplyr::left_join(ode_summ, by = "portfolio_id") |>
+  dplyr::mutate(in_mitigation_pareto = portfolio_id %in% par_set,
+                min_cost_elimination = portfolio_id == rec_elim)
+save_table(table5, "L4_table_portfolios_base"); print(table5)
+```
+
+## Portfolio figures
+
+```{r npi-figures, fig.width=13, fig.height=6}
+tier_cols <- c(Mitigation = "#4C72B0", Boundary = "#CCB974", Elimination = "#C44E52")
+lab_pr <- summ_base |> dplyr::transmute(portfolio_id,
+                                        lab = paste0("Pr(Re<1)=", formatC(pr_elim, format = "f", digits = 2)))
+fig_re <- res_base |> dplyr::left_join(dplyr::select(summ_base, portfolio_id, tier), by = "portfolio_id") |>
+  ggplot(aes(portfolio_id, Re, fill = tier)) +
+  geom_violin(scale = "width", alpha = 0.7, color = NA) +
+  geom_boxplot(width = 0.12, fill = "white", outlier.shape = NA) +
+  geom_hline(yintercept = 1, linetype = "dashed") +
+  geom_text(data = lab_pr, aes(portfolio_id, max(res_base$Re) * 1.04, label = lab),
+            inherit.aes = FALSE, size = 3.4) +
+  scale_fill_manual(values = tier_cols, name = NULL) +
+  labs(title = "Posterior distribution of the effective reproduction number by portfolio",
+       x = NULL, y = "Re") + theme_barn(12) + theme(legend.position = "top")
+save_figure(fig_re, "fig_L4_Re_by_portfolio", 11, 6)
+
+p_left <- summ_base |> dplyr::filter(tier != "Elimination") |>
+  dplyr::mutate(pareto = portfolio_id %in% par_set) |>
+  ggplot(aes(cost_index, 100 * mean_final, color = pareto, size = 100 * mean_youth)) +
+  geom_point() + ggrepel::geom_text_repel(aes(label = portfolio_id), size = 4, color = "black", seed = SEED) +
+  scale_color_manual(values = c(`TRUE` = "#C44E52", `FALSE` = "grey60"), name = "Pareto") +
+  scale_size_continuous(name = "Youth final\nsize (%)", range = c(2, 8)) +
+  labs(title = "Portfolios outside the elimination tier", x = "Cost index",
+       y = "Mean complete final size (%)") + theme_barn(12)
+p_right <- summ_base |> dplyr::mutate(rec = portfolio_id == rec_elim) |>
+  ggplot(aes(cost_index, pr_elim, color = tier, shape = rec)) +
+  geom_hline(yintercept = c(1 - ELIM_THRESHOLD, ELIM_THRESHOLD), linetype = "dashed", color = "grey40") +
+  geom_point(size = 4) + ggrepel::geom_text_repel(aes(label = portfolio_id), size = 4, color = "black", seed = SEED) +
+  scale_color_manual(values = tier_cols, name = NULL) +
+  scale_shape_manual(values = c(`TRUE` = 17, `FALSE` = 16), name = "Min-cost\nelimination") +
+  scale_y_continuous(labels = scales::percent, limits = c(0, 1)) +
+  labs(title = "Probability of elimination vs cost", x = "Cost index", y = "Pr(Re < 1 | data)") +
+  theme_barn(12)
+save_figure(p_left + p_right, "fig_L4_two_tier_decision", 11, 5)
+print(p_left + p_right)
+```
+
+# Robustness (baseline B0): contact sources, setting split, compliance
+
+## Scenario runs
+
+```{r scenario-setup}
+make_bma <- function(w_conmat, n = N_DRAWS, seed = SEED) {
+  set.seed(seed); n1 <- round(w_conmat * n)
+  rbind(d0[sample.int(nrow(d0), n - n1, replace = TRUE), ],
+        d1[sample.int(nrow(d1), n1, replace = TRUE), ])
+}
+sources <- list(`Convex mixture` = dr_base)
+if (!is.null(d0)) sources[["Prem only"]] <- sub_draws(d0)
+if (!is.null(d1)) sources[["conmat only"]] <- sub_draws(d1)
+if (!is.null(W_PSEUDO) && !is.null(d0) && !is.null(d1))
+  sources[["Discrete BMA (pseudo-BMA+)"]] <- make_bma(W_PSEUDO[["conmat_only"]])
+if (!is.null(W_BF) && !is.null(d0) && !is.null(d1))
+  sources[["Discrete BMA (Bayes factor)"]] <- make_bma(W_BF[["conmat_only"]])
+if (!is.null(draws_agg8)) sources[["Mixture, 8-group fit"]] <- sub_draws(draws_agg8)
+variants <- list(`conmat settings` = S_conmat, `conmat split by Prem shares` = S_conmat_premsplit)
+
+eval_re_draws <- function(dr, Sc, uncertain, seed = SEED) {
+  set.seed(seed); n <- nrow(dr)
+  CF <- if (uncertain) matrix(runif(3 * n, 0.5, 1), n, 3) else matrix(1, n, 3)
+  colnames(CF) <- c("work", "school", "other")
+  RE <- matrix(NA_real_, n, NP, dimnames = list(NULL, PIDS))
+  for (k in seq_len(n)) {
+    MS <- mix_settings(dr$pi[k], Sc); rb <- dominant_eigen(Reduce(`+`, MS)); cf <- CF[k, ]
+    for (p in seq_len(NP)) RE[k, p] <- dr$R0[k] * dominant_eigen(apply_m(MS, adjust_m(M_LIST[[p]], cf))) / rb
+  }
+  RE
+}
+best_per_draw <- function(RE) apply(RE < 1, 1, function(ok) {
+  idx <- which(ok); if (length(idx)) PIDS[idx][which.min(COSTS[idx])] else "none" })
+```
+
+```{r scenario-runs}
+fp_scen <- file.path(PATH_INT, "scenario_Re.rds")
+scen <- if (file.exists(fp_scen)) readRDS(fp_scen) else list()
+# pseudo-BMA+ scenarios depend on W_PSEUDO; recompute them if the cache used another weight
+same_w <- function(x) isTRUE(all.equal(unname(x), unname(W_PSEUDO)))
+if (length(scen) && !same_w(attr(scen, "w_pseudo")))
+  scen <- scen[!sapply(scen, function(s) grepl("pseudo-BMA", s$source))]
+n_new <- 0
+for (sn in names(sources)) for (vn in names(variants)) for (cm in c(FALSE, TRUE)) {
+  key <- paste(sn, vn, ifelse(cm, "uncertain", "full"), sep = " | ")
+  if (!is.null(scen[[key]])) next
+  message("Scenario: ", key)
+  scen[[key]] <- list(source = sn, variant = vn, compliance = ifelse(cm, "Uncertain (50-100%)", "Full"),
+                      dr = sources[[sn]], RE = eval_re_draws(sources[[sn]], variants[[vn]], cm))
+  n_new <- n_new + 1
+}
+if (n_new) { attr(scen, "w_pseudo") <- W_PSEUDO; saveRDS(scen, fp_scen) }
+
+pr_tab <- purrr::map_dfr(scen, function(s) {
+  best <- best_per_draw(s$RE)
+  tibble::tibble(source = s$source, variant = s$variant, compliance = s$compliance,
+                 portfolio_id = PIDS, cost_index = COSTS, pr_elim = colMeans(s$RE < 1),
+                 pr_optimal = sapply(PIDS, function(p) mean(best == p)), mean_Re = colMeans(s$RE))
+})
+rec_tab <- pr_tab |> dplyr::group_by(source, variant, compliance) |>
+  dplyr::summarise(recommended = rec_from_pr(setNames(pr_elim, portfolio_id)),
+                   most_often_optimal = portfolio_id[which.max(pr_optimal)],
+                   pr_most_often_optimal = max(pr_optimal),
+                   pr_P1_elim = pr_elim[portfolio_id == "P1"], pr_P1_optimal = pr_optimal[portfolio_id == "P1"],
+                   pr_P5_elim = pr_elim[portfolio_id == "P5"], pr_P5_optimal = pr_optimal[portfolio_id == "P5"],
+                   .groups = "drop")
+save_table(pr_tab, "R_pr_elim_and_pr_optimal"); save_table(rec_tab, "R_recommendation_by_scenario")
+print(rec_tab, n = 50)
+main_rows <- dplyr::filter(rec_tab, source == "Convex mixture", variant == "conmat settings")
+for (i in seq_len(nrow(main_rows))) {
+  tg <- ifelse(main_rows$compliance[i] == "Full", "full", "uncertain")
+  add_key(paste0("recommended_", tg), main_rows$recommended[i])
+  add_key(paste0("P1_PrElim_", tg), round(main_rows$pr_P1_elim[i], 4))
+  add_key(paste0("P1_PrOptimal_", tg), round(main_rows$pr_P1_optimal[i], 4))
+  add_key(paste0("P5_PrElim_", tg), round(main_rows$pr_P5_elim[i], 4))
+}
+
+fig_opt <- pr_tab |> dplyr::filter(portfolio_id %in% c("P1", "P3", "P4", "P5", "P6", "P7")) |>
+  ggplot(aes(portfolio_id, pr_optimal, fill = variant)) +
+  geom_col(position = position_dodge(0.85), width = 0.8) +
+  facet_grid(compliance ~ source, labeller = labeller(source = label_wrap_gen(16))) +
+  scale_y_continuous(labels = scales::percent, limits = c(0, 1)) +
+  scale_fill_manual(values = c("#4C72B0", "#DD8452"), name = NULL) +
+  labs(title = "Probability that each portfolio is the cheapest one achieving Re < 1",
+       x = NULL, y = "Pr(optimal)") + theme_barn(13) + theme(legend.position = "top")
+save_figure(fig_opt, "fig_R_probability_optimal", 11, 7)
+```
+
+## Compliance curves and decision map
+
+```{r compliance}
+make_ratio_grid <- function(Sc, pig = seq(0, 1, length.out = N_PI_GRID)) {
+  arr <- array(NA_real_, c(length(pig), NP, length(COMP_GRID)))
+  for (i in seq_along(pig)) {
+    MS <- mix_settings(pig[i], Sc); rb <- dominant_eigen(Reduce(`+`, MS))
+    for (j in seq_along(COMP_GRID)) {
+      cf <- c(work = COMP_GRID[j], school = COMP_GRID[j], other = COMP_GRID[j])
+      for (p in seq_len(NP)) arr[i, p, j] <- dominant_eigen(apply_m(MS, adjust_m(M_LIST[[p]], cf))) / rb
+    }
+  }
+  list(arr = arr, pi_grid = pig)
+}
+fp_grid <- file.path(PATH_INT, "ratio_grids.rds")
+grids <- if (file.exists(fp_grid)) readRDS(fp_grid) else list()
+for (vn in setdiff(names(variants), names(grids))) {
+  message("Ratio grid: ", vn); grids[[vn]] <- make_ratio_grid(variants[[vn]])
+}
+saveRDS(grids, fp_grid)
+
+j_full <- which.min(abs(COMP_GRID - 1))
+chk <- res_base |> dplyr::mutate(p = match(portfolio_id, PIDS)) |>
+  dplyr::mutate(Re_grid = R0 * mapply(function(pp, pv)
+    approx(grids[[1]]$pi_grid, grids[[1]]$arr[, pp, j_full], xout = pv)$y, p, pi))
+add_key("grid_interp_max_abs_err_Re", signif(max(abs(chk$Re_grid - chk$Re)), 3))
+
+re_interp <- function(dr, G, p, j) dr$R0 * approx(G$pi_grid, G$arr[, p, j], xout = dr$pi, rule = 2)$y
+curve_tab <- purrr::map_dfr(names(sources), function(sn) purrr::map_dfr(names(variants), function(vn)
+  purrr::map_dfr(seq_len(NP), function(p) tibble::tibble(
+    source = sn, variant = vn, portfolio_id = PIDS[p], compliance = COMP_GRID,
+    pr_elim = sapply(seq_along(COMP_GRID), function(j) mean(re_interp(sources[[sn]], grids[[vn]], p, j) < 1))))))
+save_table(curve_tab, "R_compliance_curves")
+thr_tab <- curve_tab |> dplyr::group_by(source, variant, portfolio_id) |>
+  dplyr::summarise(min_compliance_for_elimination = {
+    ok <- compliance[pr_elim >= ELIM_THRESHOLD]; if (length(ok)) min(ok) else NA_real_ },
+    pr_elim_full = pr_elim[which.max(compliance)], .groups = "drop") |>
+  dplyr::left_join(dplyr::select(portfolios, portfolio_id, cost_index), by = "portfolio_id")
+save_table(thr_tab, "R_min_compliance_for_elimination")
+mt <- dplyr::filter(thr_tab, source == "Convex mixture", variant == "conmat settings")
+for (pid in c("P1", "P4", "P5", "P6")) add_key(paste0("min_compliance_", pid),
+                                               mt$min_compliance_for_elimination[mt$portfolio_id == pid])
+map_tab <- curve_tab |> dplyr::group_by(source, variant, compliance) |>
+  dplyr::summarise(recommended = rec_from_pr(setNames(pr_elim, portfolio_id)), .groups = "drop")
+save_table(map_tab, "R_decision_map")
+```
+
+```{r compliance-figures, fig.width=11, fig.height=7.5}
+fig_curves <- curve_tab |> dplyr::filter(portfolio_id %in% c("P1", "P3", "P4", "P5", "P6")) |>
+  ggplot(aes(compliance, pr_elim, color = portfolio_id, linetype = variant)) +
+  geom_hline(yintercept = ELIM_THRESHOLD, color = "grey50", linetype = "dotted") +
+  geom_line(linewidth = 0.9) + facet_wrap(~ source, nrow = 2) +
+  scale_x_continuous(labels = scales::percent) + scale_y_continuous(labels = scales::percent) +
+  scale_color_viridis_d(option = "turbo", end = 0.9, name = "Portfolio") +
+  scale_linetype_manual(values = c("solid", "dashed"), name = NULL) +
+  labs(title = "Probability of elimination as compliance falls",
+       subtitle = "Compliance = share of each nominal setting reduction achieved (home unchanged)",
+       x = "Compliance", y = "Pr(Re < 1 | data)") +
+  theme_barn(13) + theme(legend.position = "top", legend.box = "vertical")
+save_figure(fig_curves, "fig_R_compliance_curves", 11, 7.5)
+fig_map <- map_tab |> dplyr::mutate(source = factor(source, levels = rev(names(sources)))) |>
+  ggplot(aes(compliance, source, fill = recommended)) + geom_tile(height = 0.9) +
+  facet_wrap(~ variant, ncol = 1) +
+  scale_x_continuous(labels = scales::percent, expand = c(0, 0)) +
+  scale_fill_viridis_d(option = "turbo", end = 0.9, name = "Recommended") +
+  labs(title = "Cheapest portfolio with Pr(Re < 1) >= 0.9, by compliance and matrix source",
+       x = "Compliance", y = NULL) + theme_barn(11)
+save_figure(fig_map, "fig_R_decision_map", 12, 7)
+print(fig_map)
+```
+
+## Priors, costs and threshold
+
+```{r robustness-priors-costs, fig.width=10, fig.height=5}
+tn_logd <- function(x, m, s, lo, hi) dnorm(x, m, s, log = TRUE) - log(pnorm(hi, m, s) - pnorm(lo, m, s))
+prior_alts <- list(
+  `Base priors` = function(d) rep(0, nrow(d)),
+  `pi ~ Beta(2,2)` = function(d) dbeta(d$pi, 2, 2, log = TRUE),
+  `pi ~ Beta(0.5,0.5)` = function(d) dbeta(d$pi, 0.5, 0.5, log = TRUE),
+  `R0 ~ N(3.32, 0.6)` = function(d) tn_logd(d$R0, 3.32, 0.6, 1, 5) - tn_logd(d$R0, 2.5, 0.6, 1, 5),
+  `R0 ~ N(2.0, 1.0)` = function(d) tn_logd(d$R0, 2.0, 1.0, 1, 5) - tn_logd(d$R0, 2.5, 0.6, 1, 5),
+  `d_I ~ N(8, 2)` = function(d) tn_logd(d$infectious_period, 8, 2, 3, 14) -
+    tn_logd(d$infectious_period, 6.5, 1.5, 3, 14))
+rw_tab <- purrr::map_dfr(scen[sapply(scen, function(s) s$source == "Convex mixture")], function(s)
+  purrr::imap_dfr(prior_alts, function(f, pn) {
+    lw <- f(s$dr); w <- exp(lw - max(lw)); w <- w / sum(w)
+    tibble::tibble(prior = pn, variant = s$variant, compliance = s$compliance, ess = 1 / sum(w^2),
+                   R0_mean = sum(w * s$dr$R0), portfolio_id = PIDS, pr_elim = colSums(w * (s$RE < 1)))
+  }))
+rw_rec <- rw_tab |> dplyr::group_by(prior, variant, compliance, ess, R0_mean) |>
+  dplyr::summarise(recommended = rec_from_pr(setNames(pr_elim, portfolio_id)),
+                   pr_P1 = pr_elim[portfolio_id == "P1"], pr_P5 = pr_elim[portfolio_id == "P5"],
+                   pr_P6 = pr_elim[portfolio_id == "P6"], .groups = "drop")
+save_table(rw_tab, "R_prior_reweighted_pr_elim"); save_table(rw_rec, "R_prior_reweighted_recommendations")
+print(rw_rec, n = 30)
+
+w_add <- c(school = 0.30 / 0.90, work = 0.35 / 0.50, other = 0.20 / 0.50)
+cost_additive <- with(portfolios, w_add[["school"]] * (1 - school) + w_add[["work"]] * (1 - work) +
+                        w_add[["other"]] * (1 - other))
+save_table(dplyr::transmute(portfolios, portfolio_id, portfolio_name, cost_submitted = cost_index,
+                            cost_additive = cost_additive), "R_cost_schemes")
+base_full <- scen[[paste("Convex mixture", "conmat settings", "full", sep = " | ")]]
+base_unc  <- scen[[paste("Convex mixture", "conmat settings", "uncertain", sep = " | ")]]
+set.seed(SEED)
+cost_sims <- purrr::map_dfr(seq_len(N_COST_SIMS), function(i) {
+  cst <- COSTS * runif(NP, 0.7, 1.3)
+  pick <- function(RE) { pr <- colMeans(RE < 1); idx <- which(pr >= ELIM_THRESHOLD)
+                         if (length(idx)) PIDS[idx][which.min(cst[idx])] else "none" }
+  tibble::tibble(sim = i, rec_full = pick(base_full$RE), rec_uncertain = pick(base_unc$RE))
+})
+cost_freq <- dplyr::bind_rows(
+  dplyr::count(cost_sims, recommended = rec_full) |> dplyr::mutate(compliance = "Full"),
+  dplyr::count(cost_sims, recommended = rec_uncertain) |> dplyr::mutate(compliance = "Uncertain (50-100%)")) |>
+  dplyr::mutate(share = n / N_COST_SIMS)
+save_table(cost_freq, "R_cost_perturbation")
+print(cost_freq)
+
+rob_extra <- tibble::tibble(
+  check = c("Additive cost scheme, full compliance", "Additive cost scheme, uncertain compliance",
+            "Threshold 0.95, full compliance", "Threshold 0.95, uncertain compliance"),
+  recommended = c(
+    { pr <- colMeans(base_full$RE < 1); idx <- which(pr >= ELIM_THRESHOLD); PIDS[idx][which.min(cost_additive[idx])] },
+    { pr <- colMeans(base_unc$RE < 1);  idx <- which(pr >= ELIM_THRESHOLD); PIDS[idx][which.min(cost_additive[idx])] },
+    rec_from_pr(colMeans(base_full$RE < 1), 0.95), rec_from_pr(colMeans(base_unc$RE < 1), 0.95)))
+save_table(rob_extra, "R_costs_and_threshold"); print(rob_extra)
+
+fig_rob <- rw_tab |> dplyr::filter(variant == "conmat settings") |>
+  dplyr::mutate(prior = factor(prior, levels = rev(names(prior_alts)))) |>
+  ggplot(aes(portfolio_id, prior, fill = pr_elim)) + geom_tile(color = "white") +
+  geom_text(aes(label = formatC(pr_elim, format = "f", digits = 2)), size = 3.3) +
+  facet_wrap(~ compliance) +
+  scale_fill_gradient2(low = "#4C72B0", mid = "#F7F7F7", high = "#C44E52", midpoint = 0.5,
+                       limits = c(0, 1), name = "Pr(Re<1)") +
+  labs(title = "Probability of elimination under alternative priors", x = NULL, y = NULL) +
+  theme_barn(11)
+save_figure(fig_rob, "fig_R_prior_robustness", 13, 5)
+```
+
+# Baselines B0 to B3: restrictions in force during calibration
+
+## Policy levels in the fitting window (OxCGRT)
+
+```{r R21-oxcgrt}
+fw_days <- seq(min(fit_weekly$date), max(fit_weekly$date) + 6, by = "day")
+ox <- idn_covid_raw |> dplyr::mutate(date = as.Date(date)) |> dplyr::filter(date %in% fw_days)
+ox_ind <- intersect(c("school_closing", "workplace_closing", "cancel_events", "gatherings_restrictions",
+                      "stay_home_restrictions", "internal_movement_restrictions"), names(ox))
+# OxCGRT ordinal levels; a negative value in COVID-19 Data Hub marks a targeted
+# (not nationwide) measure, so the level is its absolute value
+ox_levels <- purrr::map_dfr(ox_ind, function(v) {
+  x <- ox[[v]]; x <- x[!is.na(x)]
+  tibble::tibble(level = abs(x), targeted = x < 0) |>
+    dplyr::group_by(level) |>
+    dplyr::summarise(days = dplyr::n(), days_targeted = sum(targeted), .groups = "drop") |>
+    dplyr::mutate(indicator = v, .before = 1)
+})
+save_table(ox_levels, "R21_oxcgrt_levels_fit_window", 0)
+ox_month <- ox |> dplyr::mutate(month = format(date, "%Y-%m")) |>
+  dplyr::group_by(month) |>
+  dplyr::summarise(stringency_mean = mean(stringency_index, na.rm = TRUE), days = dplyr::n(), .groups = "drop")
+save_table(ox_month, "R21_oxcgrt_stringency_by_month", 1)
+print(ox_levels); print(ox_month)
+sch_ok <- abs(ox$school_closing) >= 2
+add_key("R2_ox_days_in_window", length(fw_days))
+add_key("R2_ox_school_days_level2plus", sum(sch_ok, na.rm = TRUE))
+if ("gatherings_restrictions" %in% names(ox))
+  add_key("R2_ox_gatherings_days_level1plus", sum(abs(ox$gatherings_restrictions) >= 1, na.rm = TRUE))
+if ("workplace_closing" %in% names(ox))
+  add_key("R2_ox_workplace_days_level2plus", sum(abs(ox$workplace_closing) >= 2, na.rm = TRUE))
+add_key("R2_ox_stringency_range_monthly", paste(round(range(ox_month$stringency_mean), 1), collapse = " to "))
+```
+
+## Re and final size relative to a baseline
+
+```{r R21-functions}
+CF_NAMES <- c("work", "school", "other")
+cf_full <- function(n) matrix(1, n, 3, dimnames = list(NULL, CF_NAMES))
+cf_independent <- function(n, seed = SEED) {        # identical to eval_re_draws()
+  set.seed(seed); matrix(runif(3 * n, 0.5, 1), n, 3, dimnames = list(NULL, CF_NAMES))
+}
+cf_copula <- function(n, rho_c, seed = SEED) {      # Gaussian copula, Uniform(0.5, 1) margins
+  set.seed(seed); S <- matrix(rho_c, 3, 3); diag(S) <- 1
+  Z <- matrix(rnorm(3 * n), n, 3) %*% chol(S)
+  matrix(0.5 + 0.5 * pnorm(Z), n, 3, dimnames = list(NULL, CF_NAMES))
+}
+COMPLIANCE_TYPES <- list(`Full` = cf_full, `Uncertain (50-100%)` = cf_independent)
+eval_re_b <- function(dr, Sc, m_pre, CF) {
+  n <- nrow(dr); RE <- matrix(NA_real_, n, NP, dimnames = list(NULL, PIDS)); R0u <- numeric(n)
+  for (k in seq_len(n)) {
+    MS <- mix_settings(dr$pi[k], Sc)
+    r_pre <- dominant_eigen(apply_m(MS, m_pre))
+    R0u[k] <- dr$R0[k] * dominant_eigen(Reduce(`+`, MS)) / r_pre
+    cf <- CF[k, ]
+    for (p in seq_len(NP)) RE[k, p] <- dr$R0[k] * dominant_eigen(apply_m(MS, adjust_m(M_LIST[[p]], cf))) / r_pre
+  }
+  list(RE = RE, R0u = R0u)
+}
+eval_full_b <- function(dr, Sc, m_pre) {
+  out <- vector("list", nrow(dr))
+  for (k in seq_len(nrow(dr))) {
+    MS <- mix_settings(dr$pi[k], Sc); r_pre <- dominant_eigen(apply_m(MS, m_pre))
+    rows <- t(vapply(seq_len(NP), function(p) {
+      Km <- dr$R0[k] * apply_m(MS, M_LIST[[p]]) / r_pre
+      re <- dominant_eigen(Km); z <- final_size_age(Km, re)
+      c(re, sum(z * pop_vec) / sum(pop_vec), group_rate(z, pop_vec, IDX_YOUTH),
+        group_rate(z, pop_vec, IDX_OLDER))
+    }, numeric(4)))
+    out[[k]] <- data.frame(draw = k, pi = dr$pi[k], R0 = dr$R0[k], portfolio_id = PIDS,
+                           Re = rows[, 1], final_size = rows[, 2], youth_final = rows[, 3],
+                           older_final = rows[, 4])
+  }
+  dplyr::bind_rows(out)
+}
+bcode <- function(bn) sub(":.*$", "", bn)
+```
+
+## All scenarios by baseline (B0 must reproduce the results above)
+
+```{r R21-scenarios}
+fp_b <- file.path(PATH_INT, "R21_baseline_scenarios.rds")
+scen_b <- if (file.exists(fp_b)) readRDS(fp_b) else list()
+if (length(scen_b) && !same_w(attr(scen_b, "w_pseudo")))
+  scen_b <- scen_b[!sapply(scen_b, function(s) grepl("pseudo-BMA", s$source))]
+n_new <- 0
+for (bn in names(BASELINES)) for (sn in names(sources)) for (vn in names(variants))
+  for (cn in names(COMPLIANCE_TYPES)) {
+    key <- paste(bn, sn, vn, cn, sep = " | ")
+    if (!is.null(scen_b[[key]])) next
+    message("R2-1 scenario: ", key)
+    ev <- eval_re_b(sources[[sn]], variants[[vn]], BASELINES[[bn]],
+                    COMPLIANCE_TYPES[[cn]](nrow(sources[[sn]])))
+    scen_b[[key]] <- list(baseline = bn, source = sn, variant = vn, compliance = cn,
+                          RE = ev$RE, R0u = ev$R0u)
+    n_new <- n_new + 1
+  }
+if (n_new) { attr(scen_b, "w_pseudo") <- W_PSEUDO; saveRDS(scen_b, fp_b) }
+
+# Regression check: baseline B0 must reproduce the Layer 4 robustness scenarios exactly
+d_b0 <- sapply(names(scen), function(k) {
+  s <- scen[[k]]; cn <- ifelse(s$compliance == "Full", "Full", "Uncertain (50-100%)")
+  kb <- paste(names(BASELINES)[1], s$source, s$variant, cn, sep = " | ")
+  if (is.null(scen_b[[kb]])) return(Inf)
+  max(abs(scen_b[[kb]]$RE - s$RE))
+})
+add_check("V20", "Baseline B0 reproduces every Layer 4 robustness scenario (Re for all draws and portfolios)",
+          sprintf("%d scenarios, max |difference| %.1e", length(d_b0), max(d_b0)),
+          "max |difference| < 1e-10", all(d_b0 < 1e-10))
+
+pr_b <- purrr::map_dfr(scen_b, function(s) {
+  best <- best_per_draw(s$RE)
+  tibble::tibble(baseline = s$baseline, source = s$source, variant = s$variant, compliance = s$compliance,
+                 portfolio_id = PIDS, cost_index = COSTS, pr_elim = colMeans(s$RE < 1),
+                 pr_optimal = sapply(PIDS, function(p) mean(best == p)), mean_Re = colMeans(s$RE))
+})
+rec_b <- pr_b |> dplyr::group_by(baseline, source, variant, compliance) |>
+  dplyr::summarise(recommended = rec_from_pr(setNames(pr_elim, portfolio_id)),
+                   elimination_tier = paste(portfolio_id[pr_elim >= ELIM_THRESHOLD], collapse = ", "),
+                   pr_recommended_optimal = {
+                     r <- rec_from_pr(setNames(pr_elim, portfolio_id))
+                     if (r == "none") NA_real_ else pr_optimal[portfolio_id == r] },
+                   .groups = "drop")
+save_table(pr_b, "R21_pr_elim_by_baseline"); save_table(rec_b, "R21_recommendation_by_baseline")
+print(dplyr::filter(rec_b, source == "Convex mixture"), n = 50)
+
+R0u_tab <- purrr::map_dfr(scen_b[sapply(scen_b, function(s) s$compliance == "Full")], function(s)
+  tibble::tibble(baseline = s$baseline, source = s$source, variant = s$variant,
+                 R0u_mean = mean(s$R0u), R0u_q025 = quantile(s$R0u, 0.025),
+                 R0u_q975 = quantile(s$R0u, 0.975)))
+save_table(R0u_tab, "R21_implied_unmitigated_R0")
+print(dplyr::filter(R0u_tab, source == "Convex mixture"))
+
+for (bn in names(BASELINES)) {
+  b <- bcode(bn)
+  r0 <- dplyr::filter(R0u_tab, baseline == bn, source == "Convex mixture", variant == "conmat settings")
+  add_key(paste0("R2_", b, "_R0u_mean"), round(r0$R0u_mean, 3))
+  add_key(paste0("R2_", b, "_R0u_95CrI"), sprintf("[%.2f, %.2f]", r0$R0u_q025, r0$R0u_q975))
+  for (cn in names(COMPLIANCE_TYPES)) {
+    tg <- ifelse(cn == "Full", "full", "uncertain")
+    rr <- dplyr::filter(rec_b, baseline == bn, source == "Convex mixture", variant == "conmat settings", compliance == cn)
+    add_key(paste0("R2_", b, "_recommended_", tg), rr$recommended)
+    add_key(paste0("R2_", b, "_elimination_tier_", tg), rr$elimination_tier)
+    pp <- dplyr::filter(pr_b, baseline == bn, source == "Convex mixture", variant == "conmat settings", compliance == cn)
+    for (pid in c("P1", "P4", "P5", "P6", "P7", "P8"))
+      add_key(paste0("R2_", b, "_PrElim_", pid, "_", tg), round(pp$pr_elim[pp$portfolio_id == pid], 4))
+  }
+  # in how many contact-structure scenarios (sources x setting splits) is the main recommendation unchanged?
+  rb <- dplyr::filter(rec_b, baseline == bn)
+  add_key(paste0("R2_", b, "_recommendations_across_sources"),
+          paste(names(table(rb$recommended)), table(rb$recommended), sep = ":", collapse = ", "))
+}
+```
+
+## Portfolio table by baseline
+
+```{r R21-portfolio-table}
+fp_fb <- file.path(PATH_INT, "R21_npi_full_by_baseline.rds")
+full_b <- if (file.exists(fp_fb)) readRDS(fp_fb) else list()
+for (bn in setdiff(names(BASELINES), names(full_b))) {
+  message("R2-1 final sizes: ", bn); full_b[[bn]] <- eval_full_b(dr_base, S_conmat, BASELINES[[bn]])
+}
+saveRDS(full_b, fp_fb)
+d_fs <- max(abs(full_b[[1]]$Re - res_base$Re), abs(full_b[[1]]$final_size - res_base$final_size))
+add_check("V21", "Baseline B0 reproduces the Layer 4 base-case Re and final sizes",
+          sprintf("max |difference| %.1e", d_fs), "< 1e-10", d_fs < 1e-10)
+
+tab_b <- purrr::imap_dfr(full_b, function(res, bn) {
+  p0 <- res |> dplyr::filter(portfolio_id == "P0") |> dplyr::select(draw, Re0 = Re)
+  red <- res |> dplyr::left_join(p0, by = "draw") |> dplyr::group_by(portfolio_id) |>
+    dplyr::summarise(Re_reduction_vs_unmitigated_pct = 100 * (1 - mean(Re / Re0)), .groups = "drop")
+  s <- summarise_npi(res) |> dplyr::left_join(red, by = "portfolio_id")
+  unc <- dplyr::filter(pr_b, baseline == bn, source == "Convex mixture", variant == "conmat settings",
+                       compliance == "Uncertain (50-100%)") |>
+    dplyr::select(portfolio_id, pr_elim_uncertain = pr_elim)
+  pf <- dplyr::filter(pr_b, baseline == bn, source == "Convex mixture", variant == "conmat settings",
+                      compliance == "Full") |> dplyr::select(portfolio_id, pr_optimal_full = pr_optimal)
+  par_b <- pareto_ids(s)
+  s |> dplyr::left_join(unc, by = "portfolio_id") |> dplyr::left_join(pf, by = "portfolio_id") |>
+    dplyr::mutate(baseline = bn, in_pareto_outside_elimination = portfolio_id %in% par_b,
+                  min_cost_elimination = portfolio_id == rec_from_pr(setNames(pr_elim, portfolio_id)),
+                  .before = 1)
+})
+save_table(tab_b, "R21_table_portfolios_by_baseline")
+print(dplyr::filter(tab_b, baseline == MAIN_BASELINE) |>
+        dplyr::select(portfolio_id, cost_index, mean_Re, Re_q05, Re_q95, pr_elim, pr_elim_uncertain,
+                      mean_final, mean_youth, tier, Re_reduction_vs_unmitigated_pct))
+for (bn in names(BASELINES)) {
+  tb <- dplyr::filter(tab_b, baseline == bn); b <- bcode(bn)
+  add_key(paste0("R2_", b, "_FinalSize_P0_mean"), round(tb$mean_final[tb$portfolio_id == "P0"], 4))
+  add_key(paste0("R2_", b, "_pareto_outside_elimination"),
+          paste(tb$portfolio_id[tb$in_pareto_outside_elimination], collapse = ", "))
+  add_key(paste0("R2_", b, "_boundary"), paste(tb$portfolio_id[tb$tier == "Boundary"], collapse = ", "))
+}
+```
+
+## Compliance curves by baseline
+
+```{r R21-compliance}
+make_ratio_grid_b <- function(Sc, m_pre, pig = seq(0, 1, length.out = N_PI_GRID)) {
+  arr <- array(NA_real_, c(length(pig), NP, length(COMP_GRID)))
+  for (i in seq_along(pig)) {
+    MS <- mix_settings(pig[i], Sc); r_pre <- dominant_eigen(apply_m(MS, m_pre))
+    for (j in seq_along(COMP_GRID)) {
+      cf <- c(work = COMP_GRID[j], school = COMP_GRID[j], other = COMP_GRID[j])
+      for (p in seq_len(NP)) arr[i, p, j] <- dominant_eigen(apply_m(MS, adjust_m(M_LIST[[p]], cf))) / r_pre
+    }
+  }
+  list(arr = arr, pi_grid = pig)
+}
+fp_gb <- file.path(PATH_INT, "R21_ratio_grids_by_baseline.rds")
+grids_b <- if (file.exists(fp_gb)) readRDS(fp_gb) else list()
+for (bn in setdiff(names(BASELINES), names(grids_b))) {
+  message("R2-1 ratio grid: ", bn); grids_b[[bn]] <- make_ratio_grid_b(S_conmat, BASELINES[[bn]])
+}
+saveRDS(grids_b, fp_gb)
+d_g <- max(abs(grids_b[[1]]$arr - grids[["conmat settings"]]$arr))
+add_check("V22", "Baseline B0 reproduces the Layer 4 compliance grid", sprintf("max |difference| %.1e", d_g),
+          "< 1e-10", d_g < 1e-10)
+
+curve_b <- purrr::map_dfr(names(BASELINES), function(bn) purrr::map_dfr(names(sources), function(sn)
+  purrr::map_dfr(seq_len(NP), function(p) tibble::tibble(
+    baseline = bn, source = sn, portfolio_id = PIDS[p], compliance = COMP_GRID,
+    pr_elim = sapply(seq_along(COMP_GRID), function(j)
+      mean(re_interp(sources[[sn]], grids_b[[bn]], p, j) < 1))))))
+thr_b <- curve_b |> dplyr::group_by(baseline, source, portfolio_id) |>
+  dplyr::summarise(min_compliance_for_elimination = {
+    ok <- compliance[pr_elim >= ELIM_THRESHOLD]; if (length(ok)) min(ok) else NA_real_ },
+    pr_elim_full = pr_elim[which.max(compliance)], .groups = "drop")
+map_b <- curve_b |> dplyr::group_by(baseline, source, compliance) |>
+  dplyr::summarise(recommended = rec_from_pr(setNames(pr_elim, portfolio_id)), .groups = "drop")
+save_table(curve_b, "R21_compliance_curves_by_baseline"); save_table(thr_b, "R21_min_compliance_by_baseline")
+save_table(map_b, "R21_decision_map_by_baseline")
+for (bn in names(BASELINES)) {
+  mt <- dplyr::filter(thr_b, baseline == bn, source == "Convex mixture")
+  rng <- dplyr::filter(thr_b, baseline == bn)
+  for (pid in c("P5", "P7", "P8")) {
+    add_key(paste0("R2_", bcode(bn), "_min_compliance_", pid),
+            mt$min_compliance_for_elimination[mt$portfolio_id == pid])
+    x <- rng$min_compliance_for_elimination[rng$portfolio_id == pid]
+    add_key(paste0("R2_", bcode(bn), "_min_compliance_", pid, "_range_sources"),
+            if (all(is.na(x))) "not reached" else paste(range(x, na.rm = TRUE), collapse = " to "))
+  }
+}
+```
+
+## Prior reweighting by baseline
+
+```{r R21-priors}
+rw_b <- purrr::map_dfr(scen_b[sapply(scen_b, function(s) s$source == "Convex mixture")], function(s)
+  purrr::imap_dfr(prior_alts, function(f, pn) {
+    dr <- sources[[s$source]]; lw <- f(dr); w <- exp(lw - max(lw)); w <- w / sum(w)
+    tibble::tibble(baseline = s$baseline, prior = pn, variant = s$variant, compliance = s$compliance,
+                   ess = 1 / sum(w^2), portfolio_id = PIDS, pr_elim = colSums(w * (s$RE < 1)))
+  }))
+rw_rec_b <- rw_b |> dplyr::group_by(baseline, prior, variant, compliance, ess) |>
+  dplyr::summarise(recommended = rec_from_pr(setNames(pr_elim, portfolio_id)), .groups = "drop")
+save_table(rw_rec_b, "R21_prior_reweighted_recommendations_by_baseline")
+mb <- dplyr::filter(rw_rec_b, baseline == MAIN_BASELINE)
+add_key("R2_main_prior_scenarios_recommendations",
+        paste(names(table(mb$recommended)), table(mb$recommended), sep = ":", collapse = ", "))
+```
+
+## Figures by baseline
+
+```{r R21-figures, fig.width=11, fig.height=6}
+fig_b1 <- pr_b |> dplyr::filter(source == "Convex mixture", variant == "conmat settings") |>
+  dplyr::mutate(baseline = factor(baseline, levels = rev(names(BASELINES)))) |>
+  ggplot(aes(portfolio_id, baseline, fill = pr_elim)) +
+  geom_tile(color = "white") +
+  geom_text(aes(label = formatC(pr_elim, format = "f", digits = 2)), size = 3.4) +
+  facet_wrap(~ compliance) +
+  scale_fill_gradient2(low = "#4C72B0", mid = "#F7F7F7", high = "#C44E52", midpoint = 0.5,
+                       limits = c(0, 1), name = "Pr(Re<1)") +
+  labs(title = "Probability of elimination by restrictions already in force during calibration",
+       subtitle = "Convex mixture posterior, conmat settings. B0 is the R1 analysis.",
+       x = NULL, y = NULL) + theme_barn(11)
+save_figure(fig_b1, "fig_R21_pr_elim_by_baseline", 11, 5)
+print(fig_b1)
+# One fixed colour per recommendation, shared by the R2 decision map and the cost simplex
+# (same turbo colours as the R1 decision map, plus P4).
+REC_COLS <- c(setNames(viridisLite::turbo(5, end = 0.9), c("none", "P5", "P6", "P7", "P8")),
+              P4 = "#E78AC3")
+fig_b2 <- map_b |> dplyr::mutate(source = factor(source, levels = rev(names(sources)))) |>
+  ggplot(aes(compliance, source, fill = recommended)) + geom_tile(height = 0.9) +
+  facet_wrap(~ baseline, ncol = 2) +
+  scale_x_continuous(labels = scales::percent, expand = c(0, 0)) +
+  scale_fill_manual(values = REC_COLS, name = "Recommended") +
+  labs(title = "Cheapest portfolio with Pr(Re < 1) >= 0.9, by baseline, compliance and matrix source",
+       x = "Compliance", y = NULL) + theme_barn(10)
+save_figure(fig_b2, "fig_R21_decision_map_by_baseline", 12, 7)
+```
+
+# Joint-draw decomposition: first-order shares and Shapley effects
+
+```{r R22-joint-outcomes}
+fp_j <- file.path(PATH_INT, "R22_joint_draw_outcomes.rds")
+if (file.exists(fp_j)) {
+  joint_y <- readRDS(fp_j)
+} else {
+  joint_y <- eval_inputs(draws_main$pi, draws_main$R0, draws_main$infectious_period, "joint")
+  saveRDS(joint_y, fp_j)
+}
+d_fs_joint <- max(abs(joint_y[, "final_size"] - joint_fs))
+add_check("V23", "Final size on the joint draws equals the Layer 4 no-intervention final size (same draws)",
+          sprintf("max |difference| %.1e", d_fs_joint), "< 1e-10", d_fs_joint < 1e-10)
+```
+
+```{r R22-shapley}
+explained_share <- function(X, y) {
+  if (ncol(X) == 0) return(0)
+  if (ncol(X) == 3) return(1)                 # deterministic output: all variance explained
+  names(X) <- paste0("x", seq_len(ncol(X)))   # generic names: a column called pi breaks te()
+  df <- data.frame(y = y, X)
+  f <- if (ncol(X) == 1) y ~ s(x1, k = 20) else y ~ te(x1, x2, k = c(8, 8))
+  fit <- mgcv::gam(f, data = df, method = "REML")
+  min(1, max(0, stats::var(stats::fitted(fit)) / stats::var(y)))
+}
+shapley3 <- function(X, y) {
+  nm <- names(X)
+  subs <- list(integer(0), 1L, 2L, 3L, c(1L, 2L), c(1L, 3L), c(2L, 3L), 1:3)
+  cv <- sapply(subs, function(s) explained_share(X[, s, drop = FALSE], y))
+  key <- sapply(subs, function(s) paste(s, collapse = ""))
+  v <- function(s) cv[match(paste(sort(s), collapse = ""), key)]
+  sh <- sapply(1:3, function(i) {
+    o <- setdiff(1:3, i)
+    (1/3) * (v(i) - 0) + (1/6) * (v(c(i, o[1])) - v(o[1])) +
+      (1/6) * (v(c(i, o[2])) - v(o[2])) + (1/3) * (1 - v(o))
+  })
+  tibble::tibble(input_key = nm, first_order = cv[2:4], shapley = sh)
+}
+Xj <- data.frame(pi = draws_main$pi, R0 = draws_main$R0, dI = draws_main$infectious_period)
+fp_sh <- file.path(PATH_INT, "R22_shapley.rds")
+if (file.exists(fp_sh)) {
+  sh_all <- readRDS(fp_sh)
+} else {
+  sh_point <- purrr::map_dfr(colnames(joint_y), function(on)
+    dplyr::mutate(shapley3(Xj, joint_y[, on]), output = on, .before = 1))
+  set.seed(SEED)
+  sh_boot <- purrr::map_dfr(seq_len(N_SHAPLEY_BOOT), function(b) {
+    idx <- sample.int(nrow(Xj), replace = TRUE)
+    purrr::map_dfr(c("final_size", "attack_365"), function(on)
+      dplyr::mutate(shapley3(Xj[idx, ], joint_y[idx, on]), output = on, rep = b, .before = 1))
+  })
+  sh_all <- list(point = sh_point, boot = sh_boot); saveRDS(sh_all, fp_sh)
+}
+sh_ci <- sh_all$boot |> dplyr::group_by(output, input_key) |>
+  dplyr::summarise(shapley_lo = quantile(shapley, 0.025), shapley_hi = quantile(shapley, 0.975),
+                   first_lo = quantile(first_order, 0.025), first_hi = quantile(first_order, 0.975),
+                   .groups = "drop")
+sobol_ref <- if (exists("sobol_tab")) sobol_tab else
+  read.csv(file.path(PATH_TAB, "L2_sobol_three_sweeps.csv"))
+ind_ref <- sobol_ref |> dplyr::filter(sweep == "Posterior-integrated") |>
+  dplyr::select(output, input_key, indep_first_order = S_first, indep_total = S_total)
+joint_tab <- sh_all$point |> dplyr::left_join(sh_ci, by = c("output", "input_key")) |>
+  dplyr::left_join(ind_ref, by = c("output", "input_key"))
+save_table(joint_tab, "R22_joint_shapley_vs_independent_sobol")
+print(joint_tab)
+gs <- function(o, i, col) round(joint_tab[[col]][joint_tab$output == o & joint_tab$input_key == i], 4)
+for (o in c("final_size", "youth_final", "attack_365", "peak_day")) for (i in c("pi", "R0", "dI")) {
+  add_key(paste0("R2_shapley_", i, "_", o), gs(o, i, "shapley"))
+  add_key(paste0("R2_firstorder_joint_", i, "_", o), gs(o, i, "first_order"))
+}
+for (o in c("final_size", "attack_365")) add_key(paste0("R2_shapley_pi_", o, "_95CI"),
+  sprintf("[%.3f, %.3f]", gs(o, "pi", "shapley_lo"), gs(o, "pi", "shapley_hi")))
+# grid decomposition, with explicit labels (first-order, interaction, total)
+add_key("R2_grid_first_order_pi_final_size", round(grid_tab$S_first_pi[1], 4))
+add_key("R2_grid_first_order_R0_final_size", round(grid_tab$S_first_R0[1], 4))
+add_key("R2_grid_interaction_final_size", round(grid_tab$interaction[1], 4))
+```
+
+```{r R22-figure, fig.width=11, fig.height=7}
+lab_out2 <- c(final_size = "Final size (complete epidemic)", youth_final = "Final size, ages 5-19",
+              attack_365 = "Attack rate by day 365", peak_day = "Peak day")
+fig_sh <- joint_tab |>
+  dplyr::select(output, input_key, `Shapley effect (joint draws)` = shapley,
+                `First-order share (joint draws)` = first_order,
+                `Total Sobol index (independent marginals)` = indep_total) |>
+  tidyr::pivot_longer(-c(output, input_key), names_to = "measure", values_to = "value") |>
+  dplyr::mutate(output = factor(lab_out2[output], levels = lab_out2),
+                input = factor(lab_in[input_key], levels = lab_in)) |>
+  ggplot(aes(input, value, fill = measure)) +
+  geom_col(position = position_dodge(0.85), width = 0.8) +
+  facet_wrap(~ output, ncol = 2) +
+  scale_fill_manual(values = c("#4C72B0", "#55A868", "#C44E52"), name = NULL) +
+  scale_y_continuous(limits = c(0, 1)) +
+  labs(title = "Variance decomposition on the joint posterior draws",
+       x = NULL, y = "Share of output variance") +
+  theme_barn(12) + theme(legend.position = "top", legend.direction = "vertical")
+save_figure(fig_sh, "fig_R22_joint_decomposition", 11, 7)
+```
+
+# Distinguishability of the two matrices over 500 posterior draws
+
+```{r R23-distinguishability, fig.width=10, fig.height=5}
+seir_weekly_incidence_age <- function(R0, lp, ip, pi, log_I0_frac, agg) {
+  A <- length(agg$pop); N <- agg$pop
+  C <- pi * agg$C_conmat + (1 - pi) * agg$C_prem
+  beta <- R0 * (1 / ip) / dominant_eigen(C)
+  I0 <- exp(log_I0_frac) * N
+  y0 <- c(N - 2 * I0, I0, I0, rep(0, A), rep(0, A))
+  out <- deSolve::ode(y0, c(0, ts_days), seir_rhs,
+                      list(A = A, C = C, N = N, beta = beta, sigma = 1 / lp, gamma = 1 / ip),
+                      method = "lsoda", rtol = 1e-7, atol = 1e-6)
+  Ccum <- out[, 1 + (4 * A + 1):(5 * A), drop = FALSE]
+  d <- matrix(apply(Ccum, 2, diff), ncol = A); d[d < 0] <- 0
+  d                                              # weeks x age groups
+}
+fp_id <- file.path(PATH_INT, "R23_distinguishability.rds")
+if (file.exists(fp_id)) {
+  dist_tab <- readRDS(fp_id)
+} else {
+  set.seed(SEED); idx_id <- sample.int(nrow(draws_main), N_IDENT_DRAWS)
+  dist_tab <- purrr::map_dfr(idx_id, function(k) {
+    p <- draws_main[k, ]
+    i0 <- seir_weekly_incidence_age(p$R0, p$latent_period, p$infectious_period, 0, p$log_I0_frac, agg4)
+    i1 <- seir_weekly_incidence_age(p$R0, p$latent_period, p$infectious_period, 1, p$log_I0_frac, agg4)
+    mu0 <- p$rho * i0 + 1e-6; mu1 <- p$rho * i1 + 1e-6
+    sd_t <- sqrt(rowSums(mu0) + rowSums(mu0)^2 / p$phi); z_t <- abs(rowSums(mu1) - rowSums(mu0)) / sd_t
+    sd_a <- sqrt(mu0 + mu0^2 / p$phi); z_a <- abs(mu1 - mu0) / sd_a
+    tibble::tibble(draw = k, R0 = p$R0, rho = p$rho, phi = p$phi,
+                   max_gap_national = max(z_t), sum_sq_national = sum(z_t^2),
+                   max_gap_age = max(z_a), sum_sq_age = sum(z_a^2))
+  })
+  saveRDS(dist_tab, fp_id)
+}
+dist_sum <- tibble::tibble(
+  series = c("National weekly cases", "Weekly cases by age group (4 groups)"),
+  median_max_gap = c(median(dist_tab$max_gap_national), median(dist_tab$max_gap_age)),
+  q95_max_gap = c(quantile(dist_tab$max_gap_national, 0.95), quantile(dist_tab$max_gap_age, 0.95)),
+  max_max_gap = c(max(dist_tab$max_gap_national), max(dist_tab$max_gap_age)),
+  share_draws_gap_above_1sd = c(mean(dist_tab$max_gap_national > 1), mean(dist_tab$max_gap_age > 1)),
+  median_sum_sq = c(median(dist_tab$sum_sq_national), median(dist_tab$sum_sq_age)))
+save_table(dist_tab, "R23_distinguishability_by_draw"); save_table(dist_sum, "R23_distinguishability_summary")
+print(dist_sum)
+add_key("R2_ident_national_max_gap_median", round(dist_sum$median_max_gap[1], 3))
+add_key("R2_ident_national_max_gap_max", round(dist_sum$max_max_gap[1], 3))
+add_key("R2_ident_age_max_gap_median", round(dist_sum$median_max_gap[2], 2))
+add_key("R2_ident_age_share_above_1sd", round(dist_sum$share_draws_gap_above_1sd[2], 3))
+fig_id <- dist_tab |>
+  tidyr::pivot_longer(c(max_gap_national, max_gap_age), names_to = "series", values_to = "gap") |>
+  dplyr::mutate(series = ifelse(series == "max_gap_national", "National weekly cases",
+                                "Weekly cases by age group")) |>
+  ggplot(aes(gap, color = series)) + stat_ecdf(linewidth = 1) +
+  geom_vline(xintercept = 1, linetype = "dashed") +
+  scale_x_log10() + scale_color_manual(values = c("#C44E52", "#4C72B0"), name = NULL) +
+  labs(title = paste0("Largest gap between ", PI_CHR, " = 0 and ", PI_CHR, " = 1, over ",
+                      N_IDENT_DRAWS, " posterior draws"),
+       subtitle = "Gap in expected weekly reported cases, in negative-binomial standard deviations",
+       x = "Largest gap (SDs, log scale)", y = "Cumulative share of draws") +
+  theme_barn(12) + theme(legend.position = "top")
+save_figure(fig_id, "fig_R23_distinguishability", 10, 5)
+print(fig_id)
+```
+
+# Costs, correlated compliance and threshold
+
+## Cost dominance and cost weightings
+
+```{r R24-costs, fig.width=11, fig.height=7}
+RED_MAT <- as.matrix(1 - portfolios[, c("work", "school", "other")]); rownames(RED_MAT) <- PIDS
+dom_pairs <- purrr::map_dfr(PIDS[-1], function(a) purrr::map_dfr(setdiff(PIDS[-1], a), function(b)
+  if (all(RED_MAT[a, ] >= RED_MAT[b, ]) && any(RED_MAT[a, ] > RED_MAT[b, ]))
+    tibble::tibble(stricter = a, weaker = b) else NULL))
+save_table(dom_pairs, "R24_cost_dominance_pairs")
+add_key("R2_dominance_pairs", paste0(dom_pairs$stricter, ">", dom_pairs$weaker, collapse = ", "))
+
+unit_cost <- function(w) as.numeric(RED_MAT %*% c(w[["work"]], w[["school"]], w[["other"]]))
+cost_schemes <- list(`Submitted judgement scale` = COSTS,
+                     `Additive (R1)` = cost_additive,
+                     `Equal weights` = unit_cost(c(work = 1/3, school = 1/3, other = 1/3)),
+                     `Education-weighted (school 0.6)` = unit_cost(c(work = 0.2, school = 0.6, other = 0.2)),
+                     `Economy-weighted (work 0.6)` = unit_cost(c(work = 0.6, school = 0.2, other = 0.2)),
+                     `Other-locations-weighted (other 0.6)` = unit_cost(c(work = 0.2, school = 0.2, other = 0.6)))
+rec_cost <- function(pr, cst, thr = ELIM_THRESHOLD) {
+  idx <- which(pr >= thr); if (length(idx)) PIDS[idx][which.min(cst[idx])] else "none"
+}
+main_rows <- function(bn, cn) dplyr::filter(pr_b, baseline == bn, source == "Convex mixture",
+                                            variant == "conmat settings", compliance == cn)
+pr_vec <- function(bn, cn) { x <- main_rows(bn, cn); setNames(x$pr_elim, x$portfolio_id)[PIDS] }
+cs_tab <- purrr::map_dfr(names(BASELINES), function(bn) purrr::map_dfr(names(COMPLIANCE_TYPES), function(cn)
+  purrr::imap_dfr(cost_schemes, function(cst, sn) tibble::tibble(
+    baseline = bn, compliance = cn, cost_scheme = sn, recommended = rec_cost(pr_vec(bn, cn), cst)))))
+save_table(cs_tab, "R24_recommendation_by_cost_scheme")
+print(dplyr::filter(cs_tab, baseline == MAIN_BASELINE))
+
+wg <- expand.grid(work = seq(0, 1, 0.02), school = seq(0, 1, 0.02))
+wg <- wg[wg$work + wg$school <= 1 + 1e-9, ]; wg$other <- pmax(0, 1 - wg$work - wg$school)
+simplex <- purrr::map_dfr(names(BASELINES), function(bn) purrr::map_dfr(names(COMPLIANCE_TYPES), function(cn) {
+  pr <- pr_vec(bn, cn)
+  tibble::tibble(baseline = bn, compliance = cn, w_work = wg$work, w_school = wg$school, w_other = wg$other,
+                 recommended = apply(wg, 1, function(w) rec_cost(pr, unit_cost(w))))
+}))
+simplex_share <- simplex |> dplyr::count(baseline, compliance, recommended) |>
+  dplyr::group_by(baseline, compliance) |> dplyr::mutate(share = n / sum(n)) |> dplyr::ungroup()
+save_table(simplex_share, "R24_cost_simplex_share")
+print(dplyr::filter(simplex_share, baseline %in% c(names(BASELINES)[1], MAIN_BASELINE)))
+for (bn in c(names(BASELINES)[1], MAIN_BASELINE)) for (cn in names(COMPLIANCE_TYPES)) {
+  x <- dplyr::filter(simplex_share, baseline == bn, compliance == cn)
+  add_key(paste0("R2_", bcode(bn), "_simplex_share_", ifelse(cn == "Full", "full", "uncertain")),
+          paste(x$recommended, round(x$share, 3), sep = ":", collapse = ", "))
+}
+fig_simplex <- simplex |> dplyr::filter(baseline %in% c(names(BASELINES)[1], MAIN_BASELINE)) |>
+  ggplot(aes(w_school, w_work, fill = recommended)) + geom_tile() +
+  facet_grid(compliance ~ baseline) + coord_equal() +
+  scale_fill_manual(values = REC_COLS, name = "Recommended") +
+  labs(title = "Recommended portfolio for every cost weighting",
+       subtitle = "Cost = w_work x work reduction + w_school x school reduction + w_other x other reduction; w_other = 1 - w_work - w_school",
+       x = "Weight on school reduction", y = "Weight on work reduction") + theme_barn(11)
+save_figure(fig_simplex, "fig_R24_cost_simplex", 11, 8)
+
+# +/- 30% random perturbation of the submitted costs, under every baseline
+set.seed(SEED)
+pert <- purrr::map_dfr(seq_len(N_COST_SIMS), function(i) {
+  cst <- COSTS * runif(NP, 0.7, 1.3)
+  purrr::map_dfr(names(BASELINES), function(bn) purrr::map_dfr(names(COMPLIANCE_TYPES), function(cn)
+    tibble::tibble(sim = i, baseline = bn, compliance = cn, recommended = rec_cost(pr_vec(bn, cn), cst))))
+})
+pert_share <- pert |> dplyr::count(baseline, compliance, recommended) |>
+  dplyr::group_by(baseline, compliance) |> dplyr::mutate(share = n / sum(n)) |> dplyr::ungroup()
+save_table(pert_share, "R24_cost_perturbation_by_baseline")
+for (cn in names(COMPLIANCE_TYPES)) {
+  x <- dplyr::filter(pert_share, baseline == MAIN_BASELINE, compliance == cn)
+  add_key(paste0("R2_main_cost_perturbation_", ifelse(cn == "Full", "full", "uncertain")),
+          paste(x$recommended, round(x$share, 3), sep = ":", collapse = ", "))
+}
+```
+
+## Correlated compliance (Gaussian copula)
+
+```{r R24-copula}
+fp_cop <- file.path(PATH_INT, "R24_copula_scenarios.rds")
+cop <- if (file.exists(fp_cop)) readRDS(fp_cop) else list()
+for (bn in names(BASELINES)) for (rc in COPULA_RHO) {
+  key <- paste(bn, rc, sep = " | ")
+  if (!is.null(cop[[key]])) next
+  message("R2-4 copula: ", key)
+  ev <- eval_re_b(dr_base, S_conmat, BASELINES[[bn]], cf_copula(nrow(dr_base), rc))
+  cop[[key]] <- list(baseline = bn, rho_c = rc, RE = ev$RE)
+}
+saveRDS(cop, fp_cop)
+cop_tab <- purrr::map_dfr(cop, function(s) tibble::tibble(baseline = s$baseline, rho_c = s$rho_c,
+  portfolio_id = PIDS, pr_elim = colMeans(s$RE < 1)))
+cop_rec <- cop_tab |> dplyr::group_by(baseline, rho_c) |>
+  dplyr::summarise(recommended = rec_from_pr(setNames(pr_elim, portfolio_id)),
+                   pr_P5 = pr_elim[portfolio_id == "P5"], pr_P7 = pr_elim[portfolio_id == "P7"],
+                   pr_P8 = pr_elim[portfolio_id == "P8"], .groups = "drop")
+save_table(cop_tab, "R24_copula_pr_elim"); save_table(cop_rec, "R24_copula_recommendations")
+print(cop_rec)
+for (bn in c(names(BASELINES)[1], MAIN_BASELINE)) {
+  x <- dplyr::filter(cop_rec, baseline == bn)
+  add_key(paste0("R2_", bcode(bn), "_copula_recommended"), paste(x$rho_c, x$recommended, sep = ":", collapse = ", "))
+  add_key(paste0("R2_", bcode(bn), "_copula_PrP5"), paste(x$rho_c, round(x$pr_P5, 3), sep = ":", collapse = ", "))
+  add_key(paste0("R2_", bcode(bn), "_copula_PrP7"), paste(x$rho_c, round(x$pr_P7, 3), sep = ":", collapse = ", "))
+}
+```
+
+## Threshold sweep 0.80 to 0.99
+
+```{r R24-threshold}
+thr_tab2 <- purrr::map_dfr(names(BASELINES), function(bn) purrr::map_dfr(names(COMPLIANCE_TYPES), function(cn)
+  tibble::tibble(baseline = bn, compliance = cn, threshold = THRESH_GRID,
+                 recommended = sapply(THRESH_GRID, function(t) rec_from_pr(pr_vec(bn, cn), t)))))
+save_table(thr_tab2, "R24_threshold_sweep")
+thr_runs <- thr_tab2 |> dplyr::group_by(baseline, compliance, recommended) |>
+  dplyr::summarise(from = min(threshold), to = max(threshold), .groups = "drop")
+save_table(thr_runs, "R24_threshold_sweep_ranges")
+print(dplyr::filter(thr_runs, baseline %in% c(names(BASELINES)[1], MAIN_BASELINE)))
+for (bn in c(names(BASELINES)[1], MAIN_BASELINE)) for (cn in names(COMPLIANCE_TYPES)) {
+  x <- dplyr::filter(thr_runs, baseline == bn, compliance == cn)
+  add_key(paste0("R2_", bcode(bn), "_threshold_ranges_", ifelse(cn == "Full", "full", "uncertain")),
+          paste0(x$recommended, " ", x$from, "-", x$to, collapse = ", "))
+}
+```
+
+# PSIS-LOO Pareto-k diagnostics
+
+```{r loo-pareto-k}
+k_tab <- purrr::imap_dfr(loo_list, function(lo, nm) {
+  k <- loo::pareto_k_values(lo)
+  tibble::tibble(model = nm, week = seq_along(k), week_start = fit_weekly$date, cases = fit_weekly$cases,
+                 pareto_k = k)
+})
+save_table(dplyr::filter(k_tab, pareto_k > 0.7), "R_loo_high_pareto_k")
+print(dplyr::filter(k_tab, pareto_k > 0.7))
+hk <- dplyr::filter(k_tab, pareto_k > 0.7)
+add_key("R2_loo_high_k_weeks", if (nrow(hk)) paste(unique(paste0(hk$week_start, " (", hk$cases, " cases)")), collapse = ", ") else "none")
+add_key("R2_loo_high_k_max", round(max(k_tab$pareto_k), 3))
+```
+
+# Decision dashboard (baseline B0)
+
+```{r dashboard, fig.width=14, fig.height=10}
+dA <- fig_L1_share + labs(title = "A. Contact shares by setting") + theme_barn(9)
+dB <- sobol_tab |> dplyr::filter(sweep == sweep_labels[["posterior"]],
+                                 output %in% c("final_size", "attack_365")) |>
+  dplyr::mutate(output = lab_out[output], input = factor(input, levels = lab_in)) |>
+  ggplot(aes(input, S_total, fill = output)) + geom_col(position = position_dodge(0.8), width = 0.7) +
+  scale_fill_manual(values = c("#4C72B0", "#DD8452"), name = NULL) +
+  labs(title = "B. Posterior-integrated Sobol (total effect)", x = NULL, y = "Index") +
+  theme_barn(9) + theme(legend.position = "top")
+dC <- ggplot(draws_main, aes(pi)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 40, fill = "#4C72B0", color = "white") +
+  geom_hline(yintercept = 1, linetype = "dashed", color = "#C44E52") +
+  labs(title = paste0("C. Posterior of ", PI_CHR, " (dashed: prior)"),
+       x = paste0(PI_CHR, " (0 = Prem, 1 = conmat)"), y = "Density") + theme_barn(9)
+dD <- curve_tab |> dplyr::filter(source == "Convex mixture", variant == "conmat settings",
+                                 portfolio_id %in% c("P1", "P3", "P4", "P5", "P6")) |>
+  ggplot(aes(compliance, pr_elim, color = portfolio_id)) +
+  geom_hline(yintercept = ELIM_THRESHOLD, linetype = "dotted") + geom_line(linewidth = 1) +
+  scale_x_continuous(labels = scales::percent) + scale_y_continuous(labels = scales::percent) +
+  scale_color_viridis_d(option = "turbo", end = 0.9, name = NULL) +
+  labs(title = "D. Pr(Re < 1) by compliance", x = "Compliance", y = "Pr(Re<1)") + theme_barn(9)
+dash <- (dA | dB) / (dC | dD) + patchwork::plot_annotation(title = "BARN-CM decision dashboard")
+save_figure(dash, "fig_dashboard", 14, 10)
+print(dash)
+```
+
+# Key numbers for the manuscript
+
+```{r key-numbers}
+key_df <- tibble::tibble(quantity = names(key_numbers), value = unlist(key_numbers))
+write.csv(key_df, file.path(PATH_TAB, "KEY_NUMBERS.csv"), row.names = FALSE)
+print(key_df, n = 200)
+writeLines(capture.output(sessionInfo()), file.path(OUT, "sessionInfo.txt"))
+```
+
+# Verification of outputs (stops the knit if a check fails)
+
+```{r verify-outputs}
+fr1 <- file.path(PATH_VER, "KEY_NUMBERS_R1.csv")
+if (file.exists(fr1)) {
+  a <- read.csv(fr1, stringsAsFactors = FALSE, colClasses = "character")
+  m <- merge(a, key_df, by = "quantity", suffixes = c("_R1", "_new"), all.x = TRUE)
+  # Bayesian-bootstrap quantity (see the loo chunk): allowed to differ by 4 Monte Carlo SDs of
+  # the R1 setting (1000 bootstrap draws)
+  mc_keys <- c(pseudoBMA_weight_conmat = if (exists("PBMA_SD_1000")) 4 * PBMA_SD_1000 else 0)
+  same <- mapply(function(q, x, y) {
+    if (is.na(y) && !is.na(x) && !(x %in% c("NA", "NaN"))) return(FALSE)
+    nx <- suppressWarnings(as.numeric(x)); ny <- suppressWarnings(as.numeric(y))
+    tol <- if (q %in% names(mc_keys)) mc_keys[[q]] else 1e-9 * max(1, abs(nx))
+    if (!is.na(nx) && !is.na(ny)) abs(nx - ny) <= tol
+    else identical(ifelse(x %in% c("NA", "NaN"), NA_character_, x), ifelse(is.na(y) | y %in% c("NA", "NaN"), NA_character_, y))
+  }, m$quantity, m$value_R1, m$value_new)
+  write.csv(cbind(m, identical = same), file.path(PATH_VER, "KEY_NUMBERS_R1_comparison.csv"), row.names = FALSE)
+  add_check("V30", "Every key number of the first revision (KEY_NUMBERS_R1.csv) is reproduced",
+            sprintf("%d of %d identical%s", sum(same), nrow(m),
+                    if (any(!same)) paste0("; differ: ", paste(m$quantity[!same], collapse = ", ")) else ""),
+            "all identical (pseudo-BMA+ weight: within 4 Monte Carlo SDs)", all(same))
+} else {
+  add_check("V30", "Every key number of the first revision is reproduced", "KEY_NUMBERS_R1.csv not found",
+            "all identical", NA)
+}
+file.copy(file.path(PATH_TAB, "KEY_NUMBERS.csv"), file.path(PATH_VER, "KEY_NUMBERS.csv"), overwrite = TRUE)
+ver_tab <- write_verification("complete run")
+print(ver_tab[, c("id", "result", "check")], n = 100)
+```

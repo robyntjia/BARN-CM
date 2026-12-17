@@ -1,0 +1,8 @@
+"parameter","kl_post_prior","overlap","contraction"
+"R0",4.0493,0.0332,0.992
+"latent_period",0.0355,0.8977,0.0207
+"infectious_period",0.0051,0.9683,0.0142
+"pi",0.0053,0.9796,0.0292
+"rho",0.011,0.9581,0.0288
+"phi_inv",1.3536,0.2987,0.9907
+"log_I0_frac",0.4837,0.606,0.7829

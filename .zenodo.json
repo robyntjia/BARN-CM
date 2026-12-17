@@ -1,0 +1,31 @@
+{
+  "title": "BARN-CM: replication package for 'A Bayesian Decision Analytics Framework for Age-Targeted Intervention Portfolio Selection under Contact Matrix Uncertainty'",
+  "upload_type": "software",
+  "description": "R Markdown pipeline, Stan programs, input data, generated contact matrices, cached fits, outputs and verification log for the BARN-CM paper (Healthcare Analytics, manuscript HEALTH-D-26-00393). Knitting BARN_CM_pipeline.Rmd reproduces every number, table and figure; the pipeline first verifies the provenance, orientation, reciprocity, setting sums and age aggregation of the contact matrices.",
+  "creators": [
+    {
+      "name": "Irawan, Robyn",
+      "affiliation": "Parahyangan Catholic University (UNPAR)"
+    },
+    {
+      "name": "Yong, Benny",
+      "affiliation": "Parahyangan Catholic University (UNPAR)"
+    },
+    {
+      "name": "Kristiani, Farah",
+      "affiliation": "Parahyangan Catholic University (UNPAR)"
+    }
+  ],
+  "license": "MIT",
+  "keywords": [
+    "contact matrix",
+    "Bayesian decision analytics",
+    "non-pharmaceutical interventions",
+    "SEIR",
+    "Stan",
+    "Indonesia",
+    "COVID-19"
+  ],
+  "access_right": "open",
+  "version": "1.0.0"
+}

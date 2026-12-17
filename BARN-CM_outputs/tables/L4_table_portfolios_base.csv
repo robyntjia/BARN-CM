@@ -1,0 +1,10 @@
+"portfolio_id","mean_Re","Re_q05","Re_q95","pr_elim","mean_final","final_q95","mean_youth","mean_older","Re_reduction_pct","portfolio_name","cost_index","tier","mean_attack_365","mean_attack_1095","median_peak_day","in_mitigation_pareto","min_cost_elimination"
+"P0",1.2714,1.1898,1.3596,0,0.2819,0.3622,0.4146,0.1031,0,"No intervention",0,"Mitigation",0.2753,0.2825,229,TRUE,FALSE
+"P1",0.9782,0.9144,1.0493,0.7185,0.0134,0.0821,0.0151,0.0056,23.058,"School closure",0.3,"Boundary",7e-04,0.0091,0,TRUE,FALSE
+"P2",1.2073,1.1299,1.2916,0,0.1959,0.2722,0.332,0.0658,5.041,"Workplace distancing (50%)",0.35,"Mitigation",0.1691,0.1966,282.5,FALSE,FALSE
+"P3",1.024,0.9583,1.0962,0.291,0.0366,0.1147,0.0599,0.0116,19.4592,"Mass gathering restriction",0.2,"Boundary",0.0026,0.0303,733,TRUE,FALSE
+"P4",0.8671,0.8087,0.933,0.9978,1e-04,0,1e-04,0,31.7972,"School and workplace",0.55,"Elimination",1e-04,1e-04,0,FALSE,FALSE
+"P5",0.7468,0.6972,0.8026,1,0,0,0,0,41.264,"School and other",0.45,"Elimination",0,0,0,FALSE,TRUE
+"P6",0.9587,0.8957,1.0282,0.8498,0.0049,0.0382,0.0079,0.0017,24.5972,"Comprehensive mild (all 70%)",0.4,"Boundary",3e-04,0.0037,0,TRUE,FALSE
+"P7",0.6011,0.554,0.6517,1,0,0,0,0,52.7245,"Comprehensive strict",0.7,"Elimination",0,0,0,FALSE,FALSE
+"P8",0.5622,0.5118,0.6153,1,0,0,0,0,55.7786,"Lockdown-lite (all 30%)",0.85,"Elimination",0,0,0,FALSE,FALSE

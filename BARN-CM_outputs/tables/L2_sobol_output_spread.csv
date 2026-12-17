@@ -1,0 +1,13 @@
+"sweep","output","mean","sd","q05","q95"
+"Global prior ranges","final_size",0.6536,0.1745,0.2976,0.8528
+"Global prior ranges","youth_final",0.7891,0.1608,0.4369,0.9495
+"Global prior ranges","attack_365",0.6516,0.1793,0.2875,0.8528
+"Global prior ranges","peak_day",97.5622,62.7277,36,229
+"R0 fixed at posterior mean","final_size",0.2833,0.0157,0.2555,0.3041
+"R0 fixed at posterior mean","youth_final",0.4177,0.018,0.3841,0.4396
+"R0 fixed at posterior mean","attack_365",0.2622,0.032,0.1984,0.3016
+"R0 fixed at posterior mean","peak_day",241.593,60.5149,147,334
+"Posterior-integrated","final_size",0.2809,0.0458,0.2053,0.3593
+"Posterior-integrated","youth_final",0.4135,0.0575,0.3153,0.5089
+"Posterior-integrated","attack_365",0.2641,0.0642,0.1457,0.3568
+"Posterior-integrated","peak_day",234.4488,63.2585,138,347

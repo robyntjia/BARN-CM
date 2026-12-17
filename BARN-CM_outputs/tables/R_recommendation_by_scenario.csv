@@ -1,0 +1,25 @@
+"source","variant","compliance","recommended","most_often_optimal","pr_most_often_optimal","pr_P1_elim","pr_P1_optimal","pr_P5_elim","pr_P5_optimal"
+"Convex mixture","conmat settings","Full","P5","P1",0.4275,0.7185,0.4275,1,0.1502
+"Convex mixture","conmat settings","Uncertain (50-100%)","P5","P5",0.6505,0.2748,0.2278,0.9882,0.6505
+"Convex mixture","conmat split by Prem shares","Full","P5","P3",0.3625,0.627,0.2645,1,0.104
+"Convex mixture","conmat split by Prem shares","Uncertain (50-100%)","P5","P5",0.651,0.2283,0.1788,0.9872,0.651
+"Discrete BMA (Bayes factor)","conmat settings","Full","P5","P1",0.447,0.7255,0.447,1,0.162
+"Discrete BMA (Bayes factor)","conmat settings","Uncertain (50-100%)","P5","P5",0.6452,0.2778,0.2372,0.9868,0.6452
+"Discrete BMA (Bayes factor)","conmat split by Prem shares","Full","P5","P3",0.355,0.6218,0.2668,1,0.116
+"Discrete BMA (Bayes factor)","conmat split by Prem shares","Uncertain (50-100%)","P5","P5",0.634,0.2345,0.1892,0.9855,0.634
+"Discrete BMA (pseudo-BMA+)","conmat settings","Full","P5","P1",0.4435,0.7028,0.4435,1,0.179
+"Discrete BMA (pseudo-BMA+)","conmat settings","Uncertain (50-100%)","P5","P5",0.6718,0.2552,0.2178,0.9855,0.6718
+"Discrete BMA (pseudo-BMA+)","conmat split by Prem shares","Full","P5","P3",0.3525,0.5742,0.2218,1,0.1212
+"Discrete BMA (pseudo-BMA+)","conmat split by Prem shares","Uncertain (50-100%)","P5","P5",0.6577,0.2018,0.16,0.9832,0.6577
+"Mixture, 8-group fit","conmat settings","Full","P5","P1",0.4192,0.6842,0.4192,1,0.174
+"Mixture, 8-group fit","conmat settings","Uncertain (50-100%)","P5","P5",0.6832,0.2432,0.2062,0.986,0.6832
+"Mixture, 8-group fit","conmat split by Prem shares","Full","P5","P3",0.3295,0.5745,0.245,1,0.127
+"Mixture, 8-group fit","conmat split by Prem shares","Uncertain (50-100%)","P5","P5",0.6712,0.2015,0.1605,0.9848,0.6712
+"Prem only","conmat settings","Full","P6","P1",0.4802,0.8558,0.4802,1,0.0668
+"Prem only","conmat settings","Uncertain (50-100%)","P5","P5",0.5408,0.3807,0.3232,0.9952,0.5408
+"Prem only","conmat split by Prem shares","Full","P6","P1",0.4802,0.8558,0.4802,1,0.0668
+"Prem only","conmat split by Prem shares","Uncertain (50-100%)","P5","P5",0.5408,0.3807,0.3232,0.9952,0.5408
+"conmat only","conmat settings","Full","P5","P1",0.4125,0.6168,0.4125,1,0.2415
+"conmat only","conmat settings","Uncertain (50-100%)","P5","P5",0.7335,0.1935,0.1665,0.9792,0.7335
+"conmat only","conmat split by Prem shares","Full","P5","P6",0.464,0.3945,0.0515,1,0.1415
+"conmat only","conmat split by Prem shares","Uncertain (50-100%)","P5","P5",0.726,0.1062,0.0717,0.9772,0.726

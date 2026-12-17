@@ -1,0 +1,13 @@
+"baseline","rho_c","recommended","pr_P5","pr_P7","pr_P8"
+"B0: none (R1 analysis)",0,"P5",0.986,0.9998,0.9998
+"B0: none (R1 analysis)",0.5,"P5",0.9765,0.9995,0.9995
+"B0: none (R1 analysis)",0.9,"P5",0.9712,0.9995,0.9995
+"B1: schools closed",0,"none",0.066,0.5868,0.6552
+"B1: schools closed",0.5,"none",0.097,0.5692,0.6258
+"B1: schools closed",0.9,"none",0.123,0.5525,0.5945
+"B2: schools closed, work and other 70%",0,"none",0,0.003,0.019
+"B2: schools closed, work and other 70%",0.5,"none",0,0.0182,0.064
+"B2: schools closed, work and other 70%",0.9,"none",0,0.036,0.1047
+"B3: schools closed, work and other 50%",0,"none",0,0,0
+"B3: schools closed, work and other 50%",0.5,"none",0,0,0
+"B3: schools closed, work and other 50%",0.9,"none",0,0,0

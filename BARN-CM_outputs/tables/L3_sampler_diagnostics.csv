@@ -1,0 +1,5 @@
+"model","divergences","max_treedepth_hit","max_Rhat","min_bulk_ESS","min_tail_ESS"
+"mixture, 4 groups",0,0,1.0041,1925,1536
+"Prem only",0,0,1.0052,1774,1131
+"conmat only",0,0,1.0036,1673,1157
+"mixture, 8 groups",0,0,1.0044,1509,1051

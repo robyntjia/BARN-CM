@@ -1,0 +1,11 @@
+"source","matrix","recip_error_as_used","recip_error_transposed"
+"Prem 2017","all",0.2089,0.4084
+"Prem 2017","home",0.2842,0.7129
+"Prem 2017","work",0.1734,0.3287
+"Prem 2017","school",0.4553,0.5577
+"Prem 2017","other",0.2991,0.3509
+"conmat","all",0.0134,0.3107
+"conmat","home",0.016,0.3937
+"conmat","work",0.0133,0.3219
+"conmat","school",0.0084,0.1289
+"conmat","other",0.014,0.3344

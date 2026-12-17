@@ -1,0 +1,4 @@
+"model","log_marginal_likelihood","approx_error","post_prob_equal_prior"
+"prem_only",-289.2772,"1%",0.3237
+"conmat_only",-289.2083,"1%",0.3468
+"mixture",-289.2598,"1%",0.3294

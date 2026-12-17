@@ -1,0 +1,109 @@
+"source","variant","portfolio_id","min_compliance_for_elimination","pr_elim_full","cost_index"
+"Convex mixture","conmat settings","P0",NA,0,0
+"Convex mixture","conmat settings","P1",NA,0.7185,0.3
+"Convex mixture","conmat settings","P2",NA,0,0.35
+"Convex mixture","conmat settings","P3",NA,0.291,0.2
+"Convex mixture","conmat settings","P4",0.79,0.9978,0.55
+"Convex mixture","conmat settings","P5",0.57,1,0.45
+"Convex mixture","conmat settings","P6",NA,0.8498,0.4
+"Convex mixture","conmat settings","P7",0.46,1,0.7
+"Convex mixture","conmat settings","P8",0.47,1,0.85
+"Convex mixture","conmat split by Prem shares","P0",NA,0,0
+"Convex mixture","conmat split by Prem shares","P1",NA,0.627,0.3
+"Convex mixture","conmat split by Prem shares","P2",NA,0,0.35
+"Convex mixture","conmat split by Prem shares","P3",NA,0.3625,0.2
+"Convex mixture","conmat split by Prem shares","P4",0.79,0.9978,0.55
+"Convex mixture","conmat split by Prem shares","P5",0.57,1,0.45
+"Convex mixture","conmat split by Prem shares","P6",NA,0.896,0.4
+"Convex mixture","conmat split by Prem shares","P7",0.45,1,0.7
+"Convex mixture","conmat split by Prem shares","P8",0.45,1,0.85
+"Discrete BMA (Bayes factor)","conmat settings","P0",NA,0,0
+"Discrete BMA (Bayes factor)","conmat settings","P1",NA,0.7255,0.3
+"Discrete BMA (Bayes factor)","conmat settings","P2",NA,0,0.35
+"Discrete BMA (Bayes factor)","conmat settings","P3",NA,0.2785,0.2
+"Discrete BMA (Bayes factor)","conmat settings","P4",0.8,0.9972,0.55
+"Discrete BMA (Bayes factor)","conmat settings","P5",0.58,1,0.45
+"Discrete BMA (Bayes factor)","conmat settings","P6",NA,0.838,0.4
+"Discrete BMA (Bayes factor)","conmat settings","P7",0.47,1,0.7
+"Discrete BMA (Bayes factor)","conmat settings","P8",0.47,1,0.85
+"Discrete BMA (Bayes factor)","conmat split by Prem shares","P0",NA,0,0
+"Discrete BMA (Bayes factor)","conmat split by Prem shares","P1",NA,0.6218,0.3
+"Discrete BMA (Bayes factor)","conmat split by Prem shares","P2",NA,0,0.35
+"Discrete BMA (Bayes factor)","conmat split by Prem shares","P3",NA,0.355,0.2
+"Discrete BMA (Bayes factor)","conmat split by Prem shares","P4",0.8,0.997,0.55
+"Discrete BMA (Bayes factor)","conmat split by Prem shares","P5",0.58,1,0.45
+"Discrete BMA (Bayes factor)","conmat split by Prem shares","P6",NA,0.884,0.4
+"Discrete BMA (Bayes factor)","conmat split by Prem shares","P7",0.46,1,0.7
+"Discrete BMA (Bayes factor)","conmat split by Prem shares","P8",0.45,1,0.85
+"Discrete BMA (pseudo-BMA+)","conmat settings","P0",NA,0,0
+"Discrete BMA (pseudo-BMA+)","conmat settings","P1",NA,0.7028,0.3
+"Discrete BMA (pseudo-BMA+)","conmat settings","P2",NA,0,0.35
+"Discrete BMA (pseudo-BMA+)","conmat settings","P3",NA,0.2592,0.2
+"Discrete BMA (pseudo-BMA+)","conmat settings","P4",0.81,0.9968,0.55
+"Discrete BMA (pseudo-BMA+)","conmat settings","P5",0.58,1,0.45
+"Discrete BMA (pseudo-BMA+)","conmat settings","P6",NA,0.821,0.4
+"Discrete BMA (pseudo-BMA+)","conmat settings","P7",0.47,1,0.7
+"Discrete BMA (pseudo-BMA+)","conmat settings","P8",0.48,1,0.85
+"Discrete BMA (pseudo-BMA+)","conmat split by Prem shares","P0",NA,0,0
+"Discrete BMA (pseudo-BMA+)","conmat split by Prem shares","P1",NA,0.5742,0.3
+"Discrete BMA (pseudo-BMA+)","conmat split by Prem shares","P2",NA,0,0.35
+"Discrete BMA (pseudo-BMA+)","conmat split by Prem shares","P3",NA,0.3525,0.2
+"Discrete BMA (pseudo-BMA+)","conmat split by Prem shares","P4",0.81,0.9965,0.55
+"Discrete BMA (pseudo-BMA+)","conmat split by Prem shares","P5",0.58,1,0.45
+"Discrete BMA (pseudo-BMA+)","conmat split by Prem shares","P6",NA,0.8788,0.4
+"Discrete BMA (pseudo-BMA+)","conmat split by Prem shares","P7",0.46,1,0.7
+"Discrete BMA (pseudo-BMA+)","conmat split by Prem shares","P8",0.46,1,0.85
+"Mixture, 8-group fit","conmat settings","P0",NA,0,0
+"Mixture, 8-group fit","conmat settings","P1",NA,0.6842,0.3
+"Mixture, 8-group fit","conmat settings","P2",NA,0,0.35
+"Mixture, 8-group fit","conmat settings","P3",NA,0.265,0.2
+"Mixture, 8-group fit","conmat settings","P4",0.8,0.9995,0.55
+"Mixture, 8-group fit","conmat settings","P5",0.58,1,0.45
+"Mixture, 8-group fit","conmat settings","P6",NA,0.826,0.4
+"Mixture, 8-group fit","conmat settings","P7",0.47,1,0.7
+"Mixture, 8-group fit","conmat settings","P8",0.47,1,0.85
+"Mixture, 8-group fit","conmat split by Prem shares","P0",NA,0,0
+"Mixture, 8-group fit","conmat split by Prem shares","P1",NA,0.5745,0.3
+"Mixture, 8-group fit","conmat split by Prem shares","P2",NA,0,0.35
+"Mixture, 8-group fit","conmat split by Prem shares","P3",NA,0.3295,0.2
+"Mixture, 8-group fit","conmat split by Prem shares","P4",0.8,0.9995,0.55
+"Mixture, 8-group fit","conmat split by Prem shares","P5",0.58,1,0.45
+"Mixture, 8-group fit","conmat split by Prem shares","P6",NA,0.873,0.4
+"Mixture, 8-group fit","conmat split by Prem shares","P7",0.46,1,0.7
+"Mixture, 8-group fit","conmat split by Prem shares","P8",0.46,1,0.85
+"Prem only","conmat settings","P0",NA,0,0
+"Prem only","conmat settings","P1",NA,0.8558,0.3
+"Prem only","conmat settings","P2",NA,0,0.35
+"Prem only","conmat settings","P3",NA,0.3755,0.2
+"Prem only","conmat settings","P4",0.73,1,0.55
+"Prem only","conmat settings","P5",0.53,1,0.45
+"Prem only","conmat settings","P6",0.98,0.9332,0.4
+"Prem only","conmat settings","P7",0.43,1,0.7
+"Prem only","conmat settings","P8",0.44,1,0.85
+"Prem only","conmat split by Prem shares","P0",NA,0,0
+"Prem only","conmat split by Prem shares","P1",NA,0.8558,0.3
+"Prem only","conmat split by Prem shares","P2",NA,0,0.35
+"Prem only","conmat split by Prem shares","P3",NA,0.3755,0.2
+"Prem only","conmat split by Prem shares","P4",0.73,1,0.55
+"Prem only","conmat split by Prem shares","P5",0.53,1,0.45
+"Prem only","conmat split by Prem shares","P6",0.98,0.9332,0.4
+"Prem only","conmat split by Prem shares","P7",0.43,1,0.7
+"Prem only","conmat split by Prem shares","P8",0.44,1,0.85
+"conmat only","conmat settings","P0",NA,0,0
+"conmat only","conmat settings","P1",NA,0.6168,0.3
+"conmat only","conmat settings","P2",NA,0,0.35
+"conmat only","conmat settings","P3",NA,0.2042,0.2
+"conmat only","conmat settings","P4",0.83,0.9952,0.55
+"conmat only","conmat settings","P5",0.6,1,0.45
+"conmat only","conmat settings","P6",NA,0.7585,0.4
+"conmat only","conmat settings","P7",0.48,1,0.7
+"conmat only","conmat settings","P8",0.49,1,0.85
+"conmat only","conmat split by Prem shares","P0",NA,0,0
+"conmat only","conmat split by Prem shares","P1",NA,0.3945,0.3
+"conmat only","conmat split by Prem shares","P2",NA,0,0.35
+"conmat only","conmat split by Prem shares","P3",NA,0.343,0.2
+"conmat only","conmat split by Prem shares","P4",0.84,0.9948,0.55
+"conmat only","conmat split by Prem shares","P5",0.6,1,0.45
+"conmat only","conmat split by Prem shares","P6",NA,0.8585,0.4
+"conmat only","conmat split by Prem shares","P7",0.47,1,0.7
+"conmat only","conmat split by Prem shares","P8",0.46,1,0.85
