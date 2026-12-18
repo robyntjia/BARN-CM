@@ -1,5 +1,7 @@
 # BARN-CM: replication package
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25338224.svg)](https://doi.org/10.5281/zenodo.25338224)
+
 Code, data and outputs for
 
 > Irawan R., Yong B., Kristiani F. *A Bayesian Decision Analytics Framework for
@@ -62,14 +64,31 @@ Everything else is generated or downloaded by the pipeline:
 ## How to run
 
 1. Install R (the Stan fits were run in R 4.6.0 and the final verified run in
-   R 4.6.2; see `sessionInfo.txt`) and a C++ toolchain for rstan (Rtools on Windows).
+   R 4.6.2; see `sessionInfo.txt`). A C++ toolchain for rstan (Rtools on
+   Windows) is needed only to refit the Stan models; a run from the cached
+   results compiles nothing.
 2. Open `BARN_CM_pipeline.Rmd` from the repository folder and knit it.
    The chunk `setup-packages` installs missing packages (`wpp2022` and `conmat`
    come from GitHub and R-universe). knitr uses the folder of the Rmd as the
    working directory.
 
+If the knit stops in the chunk `setup-packages` (for example "there is no
+package called 'wpp2022'"), install the packages once in the RStudio Console
+and knit again. `wpp2022` is a large download, hence the longer timeout:
+
+```r
+options(repos = c(CRAN = "https://cloud.r-project.org"), timeout = 1200)
+pk <- c("tidyverse", "readxl", "openxlsx", "COVID19", "rstan", "bayesplot", "loo",
+        "bridgesampling", "deSolve", "sensitivity", "patchwork", "scales", "viridis",
+        "ggrepel", "emoa", "remotes")
+install.packages(pk[!pk %in% rownames(installed.packages())])
+remotes::install_github("PPgp/wpp2022")
+install.packages("conmat", repos = c("https://idem-lab.r-universe.dev",
+                                     "https://cloud.r-project.org"))
+```
+
 * **With the cached results** (as shipped), the Stan fits are loaded from
-  `intermediate/` and the run takes about 30 to 60 minutes.
+  `intermediate/` and the run takes well under an hour.
 * **From scratch**: delete `BARN-CM_outputs/intermediate/` (and, to
   re-download the COVID-19 series, `BARN-CM_outputs/data/covid19_IDN_level1.rds`)
   and knit. On a laptop with an AMD Ryzen 7 8840HS (8 cores) and 16 GB RAM the
@@ -77,6 +96,11 @@ Everything else is generated or downloaded by the pipeline:
 
 Every heavy step is cached in `intermediate/`, so a run that stops resumes
 where it stopped. The random seed is 888 throughout (`SEED`).
+
+**Tested on two computers.** The cached run was knitted on two Windows
+computers with R 4.6.2 (Windows 11 with loo 2.9.0; Windows 10 with loo 2.10.1).
+All 82 key numbers and every output table were identical; loo 2.10 only adds
+diagnostic columns (`p_worse`, `diag_diff`, `diag_elpd`) to `L3_loo_compare.csv`.
 
 ### Run settings (chunk `run-flags`)
 
@@ -200,7 +224,9 @@ B0 (not used in the paper); `KEY_NUMBERS.csv`; verification of outputs.
 ## Verification
 
 Checks run inside the pipeline. A failed check stops the knit, except V03 and
-V13, which compare against downloads that may legitimately change. Results are
+V13, which compare against downloads that may legitimately change. V13 is
+reported as SKIPPED when the optional earlier download
+(`outputs/tables/indonesia_covid_timeseries.csv`) is not present. Results are
 written to `BARN-CM_outputs/verification/VERIFICATION_LOG.txt`.
 
 | ID | Check |
@@ -254,7 +280,33 @@ used.
 Code: MIT (see `LICENSE`). Generated data, tables and figures: CC BY 4.0.
 Third-party data keep their own licences (table above).
 
+## Version history
+
+* **1.0.1**: more robust package setup on a fresh R installation (CRAN mirror,
+  longer download timeout and a fallback for `wpp2022`, binary packages on
+  Windows); Stan models are compiled only when a fit has to be run. No change
+  to any analysis, number, table or figure.
+* **1.0.0**: version used for the revised manuscript.
+
 ## Citation
 
-Please cite the paper and this package (see `CITATION.cff`; the Zenodo DOI is
-given on the release page).
+Please cite the paper and this package:
+
+> Irawan, R., Yong, B., & Kristiani, F. (2026). BARN-CM: replication package for
+> 'A Bayesian Decision Analytics Framework for Age-Targeted Intervention Portfolio
+> Selection under Contact Matrix Uncertainty' (Version 1.0.1) [Computer software].
+> Zenodo. https://doi.org/10.5281/zenodo.25338224
+
+```bibtex
+@software{Irawan2026BARNCM,
+  author    = {Irawan, Robyn and Yong, Benny and Kristiani, Farah},
+  title     = {{BARN-CM}: replication package for 'A Bayesian Decision Analytics
+               Framework for Age-Targeted Intervention Portfolio Selection under
+               Contact Matrix Uncertainty'},
+  version   = {1.0.1},
+  year      = {2026},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25338224},
+  url       = {https://doi.org/10.5281/zenodo.25338224}
+}
+```

@@ -12,7 +12,9 @@ authors:
   - family-names: Kristiani
     given-names: Farah
     affiliation: "Center for Mathematics and Society, Faculty of Science, Parahyangan Catholic University (UNPAR), Bandung, Indonesia"
-version: "1.0.0"
+version: "1.0.1"
+doi: "10.5281/zenodo.25338224"
+date-released: "2026-12-19"
 license: MIT
 repository-code: "https://github.com/robyntjia/BARN-CM"
 keywords:

@@ -82,14 +82,27 @@ cran_pkgs <- c("tidyverse", "readxl", "openxlsx", "COVID19", "rstan",
                "bayesplot", "loo", "bridgesampling", "deSolve", "sensitivity",
                "patchwork", "scales", "viridis", "ggrepel", "emoa", "remotes")
 miss <- cran_pkgs[!cran_pkgs %in% installed.packages()[, "Package"]]
+repos <- getOption("repos")   # knitting runs without a CRAN mirror on a fresh install
+if (is.null(repos) || !"CRAN" %in% names(repos) || repos[["CRAN"]] %in% c("@CRAN@", ""))
+  options(repos = c(CRAN = "https://cloud.r-project.org"))
+options(timeout = max(1200, getOption("timeout")))   # wpp2022 is a large download
+if (.Platform$OS.type == "windows")                  # binaries only: no Rtools prompt
+  options(install.packages.compile.from.source = "never")
 if (length(miss)) install.packages(miss)
 if (!"wpp2022" %in% installed.packages()[, "Package"])
-  remotes::install_github("PPgp/wpp2022")
+  try(remotes::install_github("PPgp/wpp2022", upgrade = "never"))
+if (!"wpp2022" %in% installed.packages()[, "Package"])
+  try(install.packages("wpp2022", repos = c("https://ppgp.r-universe.dev",
+                                            "https://cloud.r-project.org")))
 if (!"conmat" %in% installed.packages()[, "Package"]) {
   tryCatch(install.packages("conmat", repos = c("https://idem-lab.r-universe.dev",
                                                 "https://cloud.r-project.org")),
            error = function(e) remotes::install_github("idem-lab/conmat"))
 }
+still_miss <- setdiff(c(cran_pkgs, "wpp2022", "conmat"), rownames(installed.packages()))
+if (length(still_miss))
+  stop("Not installed: ", paste(still_miss, collapse = ", "),
+       ". Install them in the Console (see README, How to run) and knit again.")
 suppressPackageStartupMessages({
   invisible(lapply(c(setdiff(cran_pkgs, "remotes"), "wpp2022", "conmat"),
                    library, character.only = TRUE))
@@ -860,8 +873,14 @@ stan_file_mix   <- file.path(PATH_STAN, "barncm_mixture.stan")
 stan_file_fixed <- file.path(PATH_STAN, "barncm_fixed_matrix.stan")
 writeLines(stan_mix, stan_file_mix)
 writeLines(stan_fixed, stan_file_fixed)
-mod_mix   <- rstan::stan_model(file = stan_file_mix)
-mod_fixed <- rstan::stan_model(file = stan_file_fixed)
+# Compiled only if a fit has to be run; with the cached fits nothing is compiled,
+# so Rtools is not needed for a run from the cached results
+compile_stan <- function(f) {
+  message("Compiling ", basename(f), " (needs Rtools on Windows) ...")
+  rstan::stan_model(file = f)
+}
+delayedAssign("mod_mix",   compile_stan(stan_file_mix))
+delayedAssign("mod_fixed", compile_stan(stan_file_fixed))
 ```
 
 ```{r stan-helpers}
