@@ -1,6 +1,6 @@
 # BARN-CM: replication package
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25338224.svg)](https://doi.org/10.5281/zenodo.25338224)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25338223.svg)](https://doi.org/10.5281/zenodo.25338223)
 
 Code, data and outputs for
 
@@ -295,8 +295,8 @@ Please cite the paper and this package:
 > Irawan, R., Yong, B., & Kristiani, F. (2026). BARN-CM: replication package for
 > 'A Bayesian Decision Analytics Framework for Age-Targeted Intervention Portfolio
 > Selection under Contact Matrix Uncertainty' (Version 1.0.1) [Computer software].
-> Zenodo. https://doi.org/10.5281/zenodo.25338224
-
+> Zenodo. https://doi.org/10.5281/zenodo.25392869
+> 
 ```bibtex
 @software{Irawan2026BARNCM,
   author    = {Irawan, Robyn and Yong, Benny and Kristiani, Farah},
@@ -306,7 +306,7 @@ Please cite the paper and this package:
   version   = {1.0.1},
   year      = {2026},
   publisher = {Zenodo},
-  doi       = {10.5281/zenodo.25338224},
-  url       = {https://doi.org/10.5281/zenodo.25338224}
+  doi       = {10.5281/zenodo.25392869},
+  url       = {https://doi.org/10.5281/zenodo.25392869}
 }
 ```
